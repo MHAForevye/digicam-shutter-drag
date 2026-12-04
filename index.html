@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#14130e">
+<meta name="description" content="Y2K CCD digicam estetiğini gerçek zamanlı simüle eden Shutter Drag kamerası.">
+<title>Shutter Drag — Y2K digicam kamerası</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E📷%3C/text%3E%3C/svg%3E">
+<style>
+:root{--bg:#14130e;--panel:#1d1c14;--line:#3a3829;--ink:#e9e6d6;--mute:#9a9782;--amber:#ff8a1f;--lcd:#b9c99c}
+*{box-sizing:border-box;margin:0}
+[hidden]{display:none!important}
+html,body{height:100%;background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+body{display:grid;grid-template-rows:auto minmax(0,1fr) auto;height:100dvh;overflow:hidden;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+header{display:flex;justify-content:space-between;align-items:center;padding:10px 16px}
+h1{font-size:17px;font-weight:700;letter-spacing:-.01em}
+#state{color:var(--lcd);font:13px ui-monospace,Menlo,Consolas,monospace}
+button,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+.stage{position:relative;min-height:0;margin:0 10px;background:#0a0a06;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+canvas{display:block;width:100%;height:100%;object-fit:contain}
+#vid{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.msg{position:absolute;inset:0;display:grid;align-content:center;justify-items:center;gap:14px;text-align:center;padding:24px;background:rgba(10,10,6,.92)}
+.msg p{max-width:34ch}
+.btn{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:9px 14px;cursor:pointer}
+.btn:hover{border-color:var(--mute)}
+.btn[aria-pressed=true]{background:var(--amber);border-color:var(--amber);color:#1a0f02;font-weight:600}
+.flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+.flash.go{animation:fl .55s ease-out}
+@keyframes fl{from{opacity:.95}to{opacity:0}}
+@media (prefers-reduced-motion:reduce){.flash.go{animation-duration:.01s}}
+.panel{position:absolute;left:10px;right:10px;bottom:10px;display:grid;gap:12px;padding:14px;background:rgba(29,28,20,.96);border:1px solid var(--line);border-radius:14px;backdrop-filter:blur(8px)}
+.sl{display:grid;grid-template-columns:84px 1fr 52px;gap:10px;align-items:center}
+.sl output{text-align:right;color:var(--lcd);font:13px ui-monospace,Menlo,Consolas,monospace}
+input[type=range]{width:100%;accent-color:var(--amber)}
+select{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 8px}
+.ctl{display:grid;gap:10px;padding:12px 12px 14px}
+.row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.dock{display:flex;align-items:center;justify-content:space-between;width:100%;max-width:420px;margin:0 auto}
+.shutter{width:76px;height:76px;border:0;border-radius:50%;cursor:pointer;background:radial-gradient(circle at 35% 30%,#fff,#bdbdb2 60%,#8d8c80);box-shadow:0 0 0 4px var(--bg),0 0 0 7px #6f6d5e;transition:transform .08s}
+.shutter:active{transform:scale(.93)}
+.shutter:disabled{opacity:.5}
+.round{width:54px;height:54px;padding:0;border-radius:50%;display:grid;place-items:center;overflow:hidden;font-size:12px}
+.round img{width:100%;height:100%;object-fit:cover}
+body[data-mode=edit] .live-only,body[data-mode=live] .edit-only{display:none}
+dialog{width:min(92vw,520px);max-height:86dvh;overflow:auto;margin:auto;padding:14px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:14px}
+dialog::backdrop{background:rgba(0,0,0,.72)}
+figure{display:grid;gap:8px;margin-bottom:16px}
+figure img{width:100%;border-radius:8px}
+</style>
+</head>
+<body data-mode="live">
+<header><h1>Shutter Drag</h1><span id="state" aria-live="polite"></span></header>
+
+<main class="stage">
+  <video id="vid" autoplay playsinline muted></video>
+  <canvas id="disp" aria-label="Kamera görüntüsü"></canvas>
+  <div class="flash" id="flash"></div>
+  <div class="msg" id="msg" hidden>
+    <p id="mt"></p>
+    <div class="row"><button class="btn" id="retry">Kamerayı aç</button><button class="btn" data-open>Fotoğraf seç</button></div>
+  </div>
+  <section class="panel" id="panel" hidden aria-label="Ayarlar">
+    <label class="sl"><span>Kayma</span><input type="range" data-k="drag" min="0.4" max="0.93" step="0.01"><output></output></label>
+    <label class="sl"><span>Titreme</span><input type="range" data-k="off" min="0" max="16" step="1"><output></output></label>
+    <label class="sl"><span>Solukluk</span><input type="range" data-k="tint" min="0.2" max="0.6" step="0.01"><output></output></label>
+    <label class="sl"><span>Kumlanma</span><input type="range" data-k="grain" min="0" max="40" step="1"><output></output></label>
+    <label class="sl edit-only"><span>Kayma açısı</span><input type="range" data-k="angle" min="0" max="180" step="1"><output></output></label>
+    <label class="sl"><span>Damga yılı</span>
+      <select id="year"><option value="2004">2004</option><option value="2005">2005</option><option value="2006" selected>2006</option><option value="2007">2007</option><option value="2008">2008</option><option value="real">Bugünün yılı</option></select><span></span></label>
+  </section>
+</main>
+
+<div class="ctl">
+  <div class="row">
+    <button class="btn" data-p="light" aria-pressed="true">Hafif bar kayması</button>
+    <button class="btn" data-p="heavy" aria-pressed="false">Yoğun gece kayması</button>
+    <button class="btn" id="cfg" aria-expanded="false">Ayarlar</button>
+  </div>
+  <div class="row">
+    <button class="btn live-only" data-t="flash" aria-pressed="false">Arka perde flaşı</button>
+    <button class="btn" data-t="stamp" aria-pressed="true">Tarih damgası</button>
+    <button class="btn live-only" data-t="adapt" aria-pressed="true">Hareket uyarlamalı</button>
+    <button class="btn" data-open>Fotoğraf aç</button>
+    <button class="btn edit-only" id="back">Kameraya dön</button>
+  </div>
+  <div class="dock">
+    <button class="btn round" id="gal" aria-label="Çekimlerim"><img id="th" alt="" hidden><span id="cnt">Çekim</span></button>
+    <button class="shutter" id="shutter" aria-label="Fotoğraf çek"></button>
+    <button class="btn round live-only" id="flip" aria-label="Kamerayı çevir">Çevir</button>
+    <span class="round edit-only"></span>
+  </div>
+</div>
+
+<dialog id="dlg"><div id="list"></div><div class="row"><button class="btn" id="close">Kapat</button></div></dialog>
+<input type="file" id="file" accept="image/*" hidden>
+
+<script>
+const $=s=>document.querySelector(s),mk=(w=1,h=1)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
+const S={drag:.76,off:4,tint:.35,grain:18,angle:17,year:'2006',adapt:true,flash:false,stamp:true,facing:'environment',mode:'live'};
+const PRE={light:{drag:.76,off:4,tint:.35,grain:18},heavy:{drag:.89,off:11,tint:.45,grain:26}};
+const vid=$('#vid'),disp=$('#disp'),d=disp.getContext('2d');
+const acc=mk(),prev=mk(),base=mk(),snap=mk(),srcC=mk(),grC=mk(128,128),sm=mk(),mc=mk();
+const ax=acc.getContext('2d'),px=prev.getContext('2d'),bx=base.getContext('2d'),nx=snap.getContext('2d'),srcx=srcC.getContext('2d'),gx=grC.getContext('2d'),sx=sm.getContext('2d',{willReadFrequently:true}),mcx=mc.getContext('2d');
+let W=0,H=0,SW=48,SH=64,mask,pl,mimg,stream=null,vw=0,vh=0,lt=0,fr=0,freeze=false,dirty=false;
+const shots=[];
+
+/* Tuval boyutu: uzun kenar en fazla 960 px (720p–960p aralığı) */
+function setSize(w,h){
+  const s=Math.min(1,960/Math.max(w,h));W=Math.round(w*s);H=Math.round(h*s);
+  for(const c of[acc,prev,base,snap,srcC,disp]){c.width=W;c.height=H}
+  SW=48;SH=Math.max(8,Math.round(48*H/W));sm.width=mc.width=SW;sm.height=mc.height=SH;
+  mask=new Float32Array(SW*SH);pl=new Float32Array(SW*SH);mimg=mcx.createImageData(SW,SH);label();
+}
+function label(){$('#state').textContent=(S.mode==='live'?'Canlı':'Fotoğraf')+(W?' '+W+'×'+H:'')}
+function drawVid(c,w,h){
+  if(S.facing==='user'){c.save();c.translate(w,0);c.scale(-1,1);c.drawImage(vid,0,0,w,h);c.restore()}
+  else c.drawImage(vid,0,0,w,h);
+}
+
+/* Hareket haritası: ardışık kareler arasındaki fark (frame differencing) */
+function motion(){
+  drawVid(sx,SW,SH);const p=sx.getImageData(0,0,SW,SH).data;
+  for(let i=0;i<SW*SH;i++){
+    const l=p[i*4]*.3+p[i*4+1]*.59+p[i*4+2]*.11,m=Math.min(1,Math.max(0,(Math.abs(l-pl[i])-9)/26));
+    pl[i]=l;mask[i]=Math.max(m,mask[i]*.9);mimg.data[i*4+3]=mask[i]*255;
+  }
+  mcx.putImageData(mimg,0,0);
+}
+
+/* I_t = α·Shift(I_{t-1}, Δx, Δy) + (1-α)·F_t  (α kare hızından bağımsız) */
+function step(t){
+  const dt=Math.min(100,t-lt||16);lt=t;
+  px.globalCompositeOperation='source-over';px.clearRect(0,0,W,H);px.drawImage(acc,0,0);
+  drawVid(ax,W,H);
+  const o=S.off,dx=o*(.55+.45*Math.sin(t/260))+(Math.random()-.5)*o*.3,dy=.3*o*Math.sin(t/190+1);
+  ax.globalAlpha=Math.pow(S.drag,dt/33.3);ax.drawImage(prev,dx,dy);ax.globalAlpha=1;
+  bx.clearRect(0,0,W,H);
+  if(S.adapt){
+    motion();px.clearRect(0,0,W,H);px.drawImage(acc,0,0);
+    px.globalCompositeOperation='destination-in';px.drawImage(mc,0,0,W,H);px.globalCompositeOperation='source-over';
+    drawVid(bx,W,H);bx.drawImage(prev,0,0);
+  }else bx.drawImage(acc,0,0);
+}
+
+/* Galeri modu: sabit fotoğrafa yönlü hareket bulanıklığı */
+function edit(){
+  const a=S.angle*Math.PI/180,vx=Math.cos(a)*S.off,vy=Math.sin(a)*S.off;
+  ax.globalAlpha=1;ax.clearRect(0,0,W,H);ax.drawImage(srcC,0,0);
+  for(let i=0;i<26;i++){
+    px.clearRect(0,0,W,H);px.drawImage(acc,0,0);
+    ax.globalAlpha=1;ax.drawImage(srcC,0,0);ax.globalAlpha=S.drag;ax.drawImage(prev,vx,vy);
+  }
+  ax.globalAlpha=1;noise();paint(acc);
+}
+
+/* CCD grain: 128×128 bellek içi canvas, tek işlemde döşenir */
+function noise(){
+  const id=gx.createImageData(128,128),p=id.data,g=S.grain*3;
+  for(let i=0;i<p.length;i+=4){
+    const v=128+(Math.random()-.5)*g*2;
+    p[i]=v+(Math.random()-.5)*g*.5;p[i+1]=v+(Math.random()-.5)*g*.5;p[i+2]=v+(Math.random()-.5)*g*.5;p[i+3]=255;
+  }
+  gx.putImageData(id,0,0);
+}
+
+/* Renk tonlama: filtre + gölge kaldırma (screen) + sıcak/yeşilimsi denge (multiply) + grain (overlay) */
+function render(src){
+  const f=Math.min(1,Math.max(0,(S.tint-.2)/.35));
+  d.globalCompositeOperation='source-over';d.globalAlpha=1;
+  if('filter' in d)d.filter='contrast('+(92-14*f)+'%) brightness('+(96-4*f)+'%) saturate('+(92-10*f)+'%)';
+  d.drawImage(src,0,0,W,H);d.filter='none';
+  d.globalCompositeOperation='screen';d.fillStyle='rgba(38,36,28,'+(.5+S.tint*.6)+')';d.fillRect(0,0,W,H);
+  d.globalCompositeOperation='multiply';d.fillStyle='rgba(232,236,222,'+(.35+S.tint*.4)+')';d.fillRect(0,0,W,H);
+  if(S.grain>0){
+    d.globalCompositeOperation='overlay';d.globalAlpha=.9;d.fillStyle=d.createPattern(grC,'repeat');
+    d.save();d.translate(Math.random()*128,Math.random()*128);d.fillRect(-128,-128,W+256,H+256);d.restore();
+  }
+  d.globalCompositeOperation='source-over';d.globalAlpha=1;
+}
+
+/* Retro tarih damgası: '06 11 24 */
+function stamp(){
+  if(!S.stamp)return;
+  const n=new Date(),p=x=>String(x).padStart(2,'0'),y=S.year==='real'?n.getFullYear():+S.year;
+  const txt="'"+p(y%100)+' '+p(n.getMonth()+1)+' '+p(n.getDate()),fs=Math.round(Math.min(W,H)*.055);
+  d.save();d.font='700 '+fs+'px "Courier New",monospace';d.textAlign='right';d.textBaseline='bottom';
+  d.fillStyle='#ff8a1f';d.shadowColor='rgba(255,70,0,.95)';d.shadowBlur=fs*.5;d.fillText(txt,W-fs*.7,H-fs*.7);
+  d.shadowBlur=fs*.12;d.fillText(txt,W-fs*.7,H-fs*.7);d.restore();
+}
+function paint(src){render(src);stamp()}
+
+function tick(t){
+  requestAnimationFrame(tick);
+  if(freeze||document.hidden)return;
+  if(S.mode==='live'){
+    if(vid.readyState<2||!vid.videoWidth)return;
+    if(vid.videoWidth!==vw||vid.videoHeight!==vh){vw=vid.videoWidth;vh=vid.videoHeight;setSize(vw,vh)}
+    step(t);if(!(fr++%2))noise();paint(base);
+  }else if(dirty){dirty=false;edit()}
+}
+
+/* Deklanşör: arka perde flaşı = 400 ms iz topla, sonra beyazlat + son kareyi %85 opaklıkla bas */
+async function shoot(){
+  if(freeze||!W)return;
+  const btn=$('#shutter');btn.disabled=true;
+  if(S.mode==='live'&&S.flash){
+    await new Promise(r=>setTimeout(r,400));freeze=true;
+    render(base);nx.clearRect(0,0,W,H);nx.drawImage(disp,0,0);
+    d.fillStyle='#fff';d.fillRect(0,0,W,H);d.globalAlpha=.85;d.drawImage(snap,0,0);d.globalAlpha=1;stamp();
+    const fl=$('#flash');fl.classList.remove('go');void fl.offsetWidth;fl.classList.add('go');
+  }else freeze=true;
+  disp.toBlob(b=>{
+    if(b){const u=URL.createObjectURL(b);shots.unshift({b,u,n:'shutter-drag-'+Date.now()+'.jpg'});$('#th').src=u;$('#th').hidden=false;$('#cnt').hidden=true}
+    freeze=false;dirty=S.mode==='edit';btn.disabled=false;
+  },'image/jpeg',.92);
+}
+
+/* Kamera */
+function msg(t){const m=$('#msg');m.hidden=!t;if(t)$('#mt').textContent=t}
+function stopCam(){if(stream)stream.getTracks().forEach(t=>t.stop());stream=null}
+async function start(){
+  stopCam();msg('Kamera açılıyor…');
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
+    return msg('Kamera bu adreste kullanılamıyor. Uygulamayı HTTPS bağlantısıyla (GitHub Pages) aç; file:// ile kamera çalışmaz.');
+  }
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:S.facing,width:{ideal:960},height:{ideal:1280}}});
+    vid.srcObject=stream;await vid.play();vw=0;msg(null);
+  }catch(e){
+    msg(e.name==='NotAllowedError'?'Kamera izni verilmedi. Tarayıcı ayarlarından kamera iznini aç ve tekrar dene.':'Kamera açılamadı. Başka bir uygulama kullanıyor olabilir; kapatıp tekrar dene.');
+  }
+}
+function setMode(m){S.mode=m;document.body.dataset.mode=m;$('#shutter').setAttribute('aria-label',m==='edit'?'Fotoğrafı kaydet':'Fotoğraf çek');label()}
+async function loadImage(f){
+  if(!f)return;
+  try{
+    const bm=await createImageBitmap(f,{imageOrientation:'from-image'});
+    stopCam();setMode('edit');setSize(bm.width,bm.height);srcx.drawImage(bm,0,0,W,H);if(bm.close)bm.close();
+    msg(null);dirty=true;
+  }catch(e){msg('Bu fotoğraf açılamadı. JPEG veya PNG dene.')}
+}
+
+/* Arayüz bağlantıları */
+const fmt=(k,v)=>k==='drag'||k==='tint'?(+v).toFixed(2):k==='off'?v+' px':k==='angle'?v+'°':v;
+const sliders=document.querySelectorAll('[data-k]');
+function sync(){sliders.forEach(i=>{i.value=S[i.dataset.k];i.nextElementSibling.value=fmt(i.dataset.k,S[i.dataset.k])})}
+function mark(p){document.querySelectorAll('[data-p]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.p===p)))}
+sliders.forEach(i=>i.oninput=()=>{S[i.dataset.k]=+i.value;i.nextElementSibling.value=fmt(i.dataset.k,i.value);mark(null);dirty=true});
+document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{Object.assign(S,PRE[b.dataset.p]);sync();mark(b.dataset.p);dirty=true});
+document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{const k=b.dataset.t;S[k]=!S[k];b.setAttribute('aria-pressed',String(S[k]));dirty=true});
+$('#year').onchange=e=>{S.year=e.target.value;dirty=true};
+$('#cfg').onclick=e=>{const p=$('#panel');p.hidden=!p.hidden;e.currentTarget.setAttribute('aria-expanded',String(!p.hidden))};
+document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>$('#file').click());
+$('#file').onchange=e=>{loadImage(e.target.files[0]);e.target.value=''};
+$('#retry').onclick=()=>{setMode('live');start()};
+$('#back').onclick=()=>{setMode('live');W=0;vw=0;start()};
+$('#flip').onclick=()=>{S.facing=S.facing==='user'?'environment':'user';start()};
+$('#shutter').onclick=shoot;
+$('#close').onclick=()=>$('#dlg').close();
+$('#gal').onclick=()=>{
+  const l=$('#list');l.textContent='';
+  if(!shots.length){const p=document.createElement('p');p.textContent='Henüz çekim yok. Deklanşöre basarak ilk fotoğrafını çek.';p.style.marginBottom='14px';l.append(p)}
+  shots.forEach(s=>{
+    const f=document.createElement('figure'),im=new Image(),r=document.createElement('div'),a=document.createElement('a');
+    im.src=s.u;im.alt='Çekilen fotoğraf';a.href=s.u;a.download=s.n;a.textContent='İndir';a.className='btn';r.className='row';r.append(a);
+    const file=new File([s.b],s.n,{type:'image/jpeg'});
+    if(navigator.canShare&&navigator.canShare({files:[file]})){
+      const sb=document.createElement('button');sb.className='btn';sb.textContent='Paylaş';sb.onclick=()=>navigator.share({files:[file]}).catch(()=>{});r.append(sb);
+    }
+    f.append(im,r);l.append(f);
+  });
+  $('#dlg').showModal();
+};
+
+sync();setMode('live');start();requestAnimationFrame(tick);
+</script>
+</body>
+</html>
