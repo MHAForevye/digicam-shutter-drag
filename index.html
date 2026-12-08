@@ -48,6 +48,15 @@ dialog{width:min(92vw,520px);max-height:86dvh;overflow:auto;margin:auto;padding:
 dialog::backdrop{background:rgba(0,0,0,.72)}
 figure{display:grid;gap:8px;margin-bottom:16px}
 figure img{width:100%;border-radius:8px}
+
+#dlg{width:min(96vw,760px)}
+#list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:14px}
+figure{position:relative;min-width:0;margin:0;padding:8px;background:#111;border:1px solid var(--line);border-radius:10px}
+figure img{width:100%;aspect-ratio:1;object-fit:cover;filter:grayscale(1);border-radius:6px}
+figure label{display:flex;align-items:center;gap:7px;font-size:12px;margin-top:6px;overflow-wrap:anywhere}
+figure input{accent-color:var(--amber)}
+@media(min-width:560px){#list{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media print{body{display:block;height:auto;overflow:visible;padding:0;background:#fff;color:#000}}
 </style>
 </head>
 <body data-mode="live">
@@ -83,6 +92,7 @@ figure img{width:100%;border-radius:8px}
     <button class="btn" data-t="stamp" aria-pressed="true">Tarih damgası</button>
     <button class="btn live-only" data-t="adapt" aria-pressed="true">Hareket uyarlamalı</button>
     <button class="btn" data-open>Fotoğraf aç</button>
+    <button class="btn" id="zine">A4 Zine oluştur</button>
     <button class="btn edit-only" id="back">Kameraya dön</button>
   </div>
   <div class="dock">
@@ -93,7 +103,7 @@ figure img{width:100%;border-radius:8px}
   </div>
 </div>
 
-<dialog id="dlg"><div id="list"></div><div class="row"><button class="btn" id="close">Kapat</button></div></dialog>
+<dialog id="dlg"><div id="list"></div><div class="row"><button class="btn" id="toZine">Seçilenlerle A4 hazırla</button><button class="btn" id="close">Kapat</button></div></dialog>
 <input type="file" id="file" accept="image/*" hidden>
 
 <script>
@@ -105,6 +115,13 @@ const acc=mk(),prev=mk(),base=mk(),snap=mk(),srcC=mk(),grC=mk(128,128),sm=mk(),m
 const ax=acc.getContext('2d'),px=prev.getContext('2d'),bx=base.getContext('2d'),nx=snap.getContext('2d'),srcx=srcC.getContext('2d'),gx=grC.getContext('2d'),sx=sm.getContext('2d',{willReadFrequently:true}),mcx=mc.getContext('2d');
 let W=0,H=0,SW=48,SH=64,mask,pl,mimg,stream=null,vw=0,vh=0,lt=0,fr=0,freeze=false,dirty=false;
 const shots=[];
+const DB_NAME='shutter-drag-album', DB_STORE='photos';
+let selectedIds=new Set();
+function openAlbumDB(){return new Promise((resolve,reject)=>{const req=indexedDB.open(DB_NAME,1);req.onupgradeneeded=()=>req.result.createObjectStore(DB_STORE,{keyPath:'id'});req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)})}
+async function savePhoto(blob,name){try{const db=await openAlbumDB(),id='p-'+Date.now()+'-'+Math.random().toString(36).slice(2,7);await new Promise((res,rej)=>{const tx=db.transaction(DB_STORE,'readwrite');tx.objectStore(DB_STORE).put({id,blob,name,created:Date.now()});tx.oncomplete=res;tx.onerror=()=>rej(tx.error)});db.close();return id}catch(e){console.warn('Albüm kaydı başarısız',e);return null}}
+async function loadAlbum(){try{const db=await openAlbumDB(),items=await new Promise((res,rej)=>{const r=db.transaction(DB_STORE).objectStore(DB_STORE).getAll();r.onsuccess=()=>res(r.result||[]);r.onerror=()=>rej(r.error)});db.close();items.sort((a,b)=>b.created-a.created);for(const x of items){if(!shots.some(s=>s.id===x.id)){const u=URL.createObjectURL(x.blob);shots.push({id:x.id,b:x.blob,u,n:x.name})}}refreshThumb()}catch(e){console.warn('Albüm açılamadı',e)}}
+function refreshThumb(){if(shots[0]){$('#th').src=shots[0].u;$('#th').hidden=false;$('#cnt').hidden=true}else{$('#th').hidden=true;$('#cnt').hidden=false;$('#cnt').textContent='Çekim'}}
+
 
 /* Tuval boyutu: uzun kenar en fazla 960 px (720p–960p aralığı) */
 function setSize(w,h){
@@ -211,8 +228,8 @@ async function shoot(){
     d.fillStyle='#fff';d.fillRect(0,0,W,H);d.globalAlpha=.85;d.drawImage(snap,0,0);d.globalAlpha=1;stamp();
     const fl=$('#flash');fl.classList.remove('go');void fl.offsetWidth;fl.classList.add('go');
   }else freeze=true;
-  disp.toBlob(b=>{
-    if(b){const u=URL.createObjectURL(b);shots.unshift({b,u,n:'shutter-drag-'+Date.now()+'.jpg'});$('#th').src=u;$('#th').hidden=false;$('#cnt').hidden=true}
+  disp.toBlob(async b=>{
+    if(b){const n='shutter-drag-'+Date.now()+'.jpg',u=URL.createObjectURL(b),id=await savePhoto(b,n);shots.unshift({id,b,u,n});refreshThumb()}
     freeze=false;dirty=S.mode==='edit';btn.disabled=false;
   },'image/jpeg',.92);
 }
@@ -259,22 +276,33 @@ $('#back').onclick=()=>{setMode('live');W=0;vw=0;start()};
 $('#flip').onclick=()=>{S.facing=S.facing==='user'?'environment':'user';start()};
 $('#shutter').onclick=shoot;
 $('#close').onclick=()=>$('#dlg').close();
-$('#gal').onclick=()=>{
-  const l=$('#list');l.textContent='';
-  if(!shots.length){const p=document.createElement('p');p.textContent='Henüz çekim yok. Deklanşöre basarak ilk fotoğrafını çek.';p.style.marginBottom='14px';l.append(p)}
+function openGallery(){
+  const l=$('#list');l.textContent='';selectedIds=new Set(shots.map(s=>s.id).filter(Boolean));
+  if(!shots.length){const p=document.createElement('p');p.textContent='Henüz fotoğraf yok. Deklanşörle çek veya galeriden fotoğraf açıp kaydet.';p.style.gridColumn='1/-1';l.append(p)}
   shots.forEach(s=>{
-    const f=document.createElement('figure'),im=new Image(),r=document.createElement('div'),a=document.createElement('a');
-    im.src=s.u;im.alt='Çekilen fotoğraf';a.href=s.u;a.download=s.n;a.textContent='İndir';a.className='btn';r.className='row';r.append(a);
-    const file=new File([s.b],s.n,{type:'image/jpeg'});
-    if(navigator.canShare&&navigator.canShare({files:[file]})){
-      const sb=document.createElement('button');sb.className='btn';sb.textContent='Paylaş';sb.onclick=()=>navigator.share({files:[file]}).catch(()=>{});r.append(sb);
-    }
-    f.append(im,r);l.append(f);
+    const f=document.createElement('figure'),im=new Image(),lab=document.createElement('label'),cb=document.createElement('input'),name=document.createElement('span');
+    im.src=s.u;im.alt='Albüm fotoğrafı';cb.type='checkbox';cb.checked=!!s.id;cb.disabled=!s.id;
+    cb.onchange=()=>{if(cb.checked)selectedIds.add(s.id);else selectedIds.delete(s.id)};
+    name.textContent=s.n;lab.append(cb,name);f.append(im,lab);l.append(f);
   });
   $('#dlg').showModal();
-};
+}
+$('#gal').onclick=openGallery;
+function makeZine(){
+  const chosen=shots.filter(s=>selectedIds.has(s.id)).slice(0,16);
+  if(!chosen.length){alert('Önce albümden en az bir fotoğraf seç.');return}
+  const cells=[8,7,6,5,9,10,3,4,12,11,2,1,13,14,16,15];
+  const imgs=chosen.map(s=>s.u);
+  const pages=cells.map((num,i)=>{const cover=(num===1||num===16),src=imgs[num-1];return `<section class="page ${((i<4)||(i>=8&&i<12))?'upside':''}">${src?`<img src="${src}" alt="">`:''}<span class="pnum">${cover?(num===1?'ÖN KAPAK':'ARKA KAPAK'):num}</span></section>`}).join('');
+  const w=window.open('','_blank');if(!w){alert('Yazdırma sayfası açılamadı. Tarayıcıda açılır pencere izni ver.');return}
+  w.document.open();w.document.write(`<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>A4 Photo Zine</title><style>
+  *{box-sizing:border-box}html,body{margin:0;background:#e9e9e9;font:12px Arial,sans-serif;color:#111}.toolbar{padding:12px;text-align:center;background:#222;color:#fff;position:sticky;top:0;z-index:2}.toolbar button{padding:10px 16px;border:0;border-radius:7px;font-weight:bold}.toolbar p{margin:8px 0 0;font-size:12px}.sheet{width:210mm;height:297mm;margin:12px auto;background:white;padding:5mm;display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(4,1fr);position:relative;break-after:page}.page{position:relative;border:1px dashed #aaa;display:flex;align-items:center;justify-content:center;overflow:hidden}.page img{width:100%;height:100%;object-fit:cover;filter:grayscale(1)}.page.upside img,.page.upside .pnum{transform:rotate(180deg)}.pnum{position:absolute;bottom:2mm;right:2mm;background:#fffC;padding:1mm 1.5mm;font-size:8pt}.page:before,.page:after{content:"";position:absolute;width:4mm;height:4mm;border-color:#111;border-style:solid;z-index:1}.page:before{top:0;left:0;border-width:1px 0 0 1px}.page:after{right:0;bottom:0;border-width:0 1px 1px 0}.guides{position:absolute;inset:5mm;pointer-events:none;border:1px solid #7c8790}.guide-note{position:absolute;bottom:1mm;left:5mm;right:5mm;text-align:center;font-size:7pt;color:#555}.fold-v{position:absolute;left:50%;top:5mm;bottom:5mm;border-left:1px dotted #555}.fold-h{position:absolute;top:50%;left:5mm;right:5mm;border-top:1px dotted #555}
+  @page{size:A4 portrait;margin:0}@media print{html,body{background:#fff}.toolbar{display:none}.sheet{margin:0;box-shadow:none}.page{border-color:#aaa}}
+  </style></head><body><div class="toolbar"><button onclick="window.print()">A4 YAZDIR / PDF KAYDET</button><p>Ölçek: %100 · A4 dikey · Fotoğrafları siyah-beyaz bas · Önce deneme çıktısı al</p></div><main class="sheet">${pages}<div class="guides"></div><div class="fold-v"></div><div class="fold-h"></div><div class="guide-note">Kesim: köşe işaretleri · Katlama: noktalı orta çizgiler · Yazdırırken “Sayfaya sığdır” kapalı, %100 ölçek</div></main></body></html>`);w.document.close();
+}
+$('#toZine').onclick=()=>{makeZine();$('#dlg').close()};$('#zine').onclick=()=>{openGallery();};
 
-sync();setMode('live');start();requestAnimationFrame(tick);
+sync();setMode('live');loadAlbum();start();requestAnimationFrame(tick);
 </script>
 </body>
 </html>
