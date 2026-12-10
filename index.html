@@ -3,123 +3,136 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#14130e">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="description" content="Y2K CCD digicam estetiğini gerçek zamanlı simüle eden Shutter Drag kamerası.">
 <title>Shutter Drag — Y2K digicam kamerası</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E📷%3C/text%3E%3C/svg%3E">
 <style>
-:root{--bg:#14130e;--panel:#1d1c14;--line:#3a3829;--ink:#e9e6d6;--mute:#9a9782;--amber:#ff8a1f;--lcd:#b9c99c}
-*{box-sizing:border-box;margin:0}
-[hidden]{display:none!important}
-html,body{height:100%;background:var(--bg);color:var(--ink);font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
-body{display:grid;grid-template-rows:auto minmax(0,1fr) auto;height:100dvh;overflow:hidden;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
-header{display:flex;justify-content:space-between;align-items:center;padding:10px 16px}
-h1{font-size:17px;font-weight:700;letter-spacing:-.01em}
-#state{color:var(--lcd);font:13px ui-monospace,Menlo,Consolas,monospace}
-button,select{font:inherit;color:inherit}
-:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
-.stage{position:relative;min-height:0;margin:0 10px;background:#0a0a06;border:1px solid var(--line);border-radius:14px;overflow:hidden}
-canvas{display:block;width:100%;height:100%;object-fit:contain}
+:root{--y:#ffd60a;--blue:#0a84ff;--g1:#1c1c1e;--g2:#2c2c2e;--mute:#8e8e93}
+*{box-sizing:border-box;margin:0;padding:0}[hidden]{display:none!important}
+html,body{height:100%;background:#000;color:#fff;font:16px/1.35 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+body{display:grid;grid-template-rows:auto minmax(0,1fr) auto;height:100dvh;overflow:hidden;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);user-select:none;-webkit-user-select:none}
+button,select{font:inherit;color:inherit;background:none;border:0;cursor:pointer;touch-action:manipulation}button:disabled{opacity:.35}
+:focus-visible{outline:2px solid var(--y);outline-offset:2px}
+.top,.dock{display:flex;justify-content:space-between;align-items:center}.top{padding:8px 20px}
+.ic{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--g1)}.dock .ic{width:50px;height:50px}
+.ic svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.top [aria-pressed=true]{color:var(--y)}
+.stage{position:relative;min-height:0;overflow:hidden}
+canvas{display:block;width:100%;height:100%;object-fit:contain}#disp{touch-action:none;-webkit-touch-callout:none}
 #vid{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
-.msg{position:absolute;inset:0;display:grid;align-content:center;justify-items:center;gap:14px;text-align:center;padding:24px;background:rgba(10,10,6,.92)}
-.msg p{max-width:34ch}
-.btn{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:9px 14px;cursor:pointer}
-.btn:hover{border-color:var(--mute)}
-.btn[aria-pressed=true]{background:var(--amber);border-color:var(--amber);color:#1a0f02;font-weight:600}
-.flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
-.flash.go{animation:fl .55s ease-out}
+.msg{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:16px;text-align:center;padding:24px;background:#000d}
+.flash{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none}.flash.go{animation:fl .3s ease-out}.flash.white{background:#fff;animation-duration:.55s}
 @keyframes fl{from{opacity:.95}to{opacity:0}}
-@media (prefers-reduced-motion:reduce){.flash.go{animation-duration:.01s}}
-.panel{position:absolute;left:10px;right:10px;bottom:10px;display:grid;gap:12px;padding:14px;background:rgba(29,28,20,.96);border:1px solid var(--line);border-radius:14px;backdrop-filter:blur(8px)}
-.sl{display:grid;grid-template-columns:84px 1fr 52px;gap:10px;align-items:center}
-.sl output{text-align:right;color:var(--lcd);font:13px ui-monospace,Menlo,Consolas,monospace}
-input[type=range]{width:100%;accent-color:var(--amber)}
-select{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:6px 8px}
-.ctl{display:grid;gap:10px;padding:12px 12px 14px}
-.row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
-.dock{display:flex;align-items:center;justify-content:space-between;width:100%;max-width:420px;margin:0 auto}
-.shutter{width:76px;height:76px;border:0;border-radius:50%;cursor:pointer;background:radial-gradient(circle at 35% 30%,#fff,#bdbdb2 60%,#8d8c80);box-shadow:0 0 0 4px var(--bg),0 0 0 7px #6f6d5e;transition:transform .08s}
-.shutter:active{transform:scale(.93)}
-.shutter:disabled{opacity:.5}
-.round{width:54px;height:54px;padding:0;border-radius:50%;display:grid;place-items:center;overflow:hidden;font-size:12px}
-.round img{width:100%;height:100%;object-fit:cover}
+.rot{position:absolute;top:10px;left:50%;transform:translateX(-50%);white-space:nowrap;padding:5px 14px;border-radius:99px;background:var(--y);color:#000;font-size:13px;font-weight:600}
+.ctl{display:grid;gap:12px;padding:10px 28px 18px}
+.modes{display:flex;justify-content:center;gap:28px}.modes button{font-size:13px;font-weight:600;letter-spacing:.06em;padding:4px}.modes [aria-pressed=true]{color:var(--y)}
+.thumb{width:50px;height:50px;border-radius:9px;overflow:hidden;background:var(--g1)}.thumb img{width:100%;height:100%;object-fit:cover}
+.shutter{width:74px;height:74px;border-radius:50%;background:#fff;border:4px solid #fff;box-shadow:inset 0 0 0 3px #000}.shutter:active{background:#bbb}
+dialog{border:0;background:#000;color:#fff}dialog::backdrop{background:#0009}
+#dlg,#view{width:100%;height:100dvh;max-width:none;max-height:none}#dlg[open],#view[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+.nav,.tool{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 16px;background:var(--g1)}
+.nav{padding-top:calc(env(safe-area-inset-top) + 12px)}.tool{grid-row:3;padding-bottom:calc(env(safe-area-inset-bottom) + 12px)}
+.link{color:var(--blue)}.red{color:#ff453a}
+.seg{display:flex;padding:2px;background:var(--g2);border-radius:9px}.seg button{flex:1;padding:5px 16px;border-radius:7px;font-size:13px;font-weight:600}.seg [aria-pressed=true]{background:#636366}
+#list{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;align-content:start;overflow:auto}
+#list p{grid-column:1/-1;text-align:center;color:var(--mute);padding:60px 20px}
+.tile{position:relative;aspect-ratio:3/4}#list[data-o=landscape] .tile{aspect-ratio:4/3}
+.tile img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.tile i{position:absolute;right:4px;bottom:3px;font:700 9px "Courier New",monospace;color:#ff8a1f}
+.tile[aria-pressed=true] img{opacity:.65}
+.tile[aria-pressed=true]:after{content:"✓";position:absolute;right:5px;top:5px;width:22px;height:22px;border-radius:50%;background:var(--blue);border:1.5px solid #fff;font:700 13px/19px system-ui}
+@media(min-width:600px){#list{grid-template-columns:repeat(5,1fr)}}
+.ph{min-height:0;overflow:hidden}
+.sheet{position:fixed;inset:auto 0 0;width:100%;max-width:520px;margin:0 auto;max-height:78dvh;overflow:auto;gap:12px;padding:14px 16px calc(env(safe-area-inset-bottom) + 14px);background:var(--g1);border-radius:16px 16px 0 0;z-index:20}
+.panel,dialog.sheet[open]{display:grid}.sheet h2{font-size:15px;text-align:center}.end{justify-self:end;font-weight:600}
+.group{background:var(--g2);border-radius:12px}
+.cell{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:44px;padding:6px 14px}.cell+.cell{border-top:1px solid #38383a}
+.sl{display:grid;grid-template-columns:92px 1fr 48px}.sl output{text-align:right;color:var(--mute);font-size:13px;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--blue)}select{color:var(--mute)}
+[role=switch]{-webkit-appearance:none;appearance:none;position:relative;flex:none;width:51px;height:31px;border-radius:99px;background:#48484a;transition:background .2s}
+[role=switch]:after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;transition:transform .2s}
+[role=switch]:checked{background:#30d158}[role=switch]:checked:after{transform:translateX(20px)}
+.primary{background:var(--blue);border-radius:12px;padding:13px;font-weight:600}
+.hud{position:absolute;inset:0;pointer-events:none;display:grid;grid-template-rows:auto 1fr;padding:12px}
+.val{display:grid;gap:6px;justify-items:center;font-weight:600;text-shadow:0 1px 4px #000}.val i{width:60%;height:3px;background:#fff4}.val b{display:block;height:100%;background:var(--y)}
+.opts{place-self:center;min-width:220px;overflow:hidden;border-radius:14px;background:#1c1c1ecc;-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px)}
+.opts div{display:flex;justify-content:space-between;gap:24px;padding:7px 16px}.opts .on{background:var(--blue);font-weight:600}
+.toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 60px);transform:translateX(-50%);z-index:99;width:max-content;max-width:92vw;padding:7px 14px;border-radius:99px;background:#3a3a3cf0;font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s}.toast.on{opacity:1}
 body[data-mode=edit] .live-only,body[data-mode=live] .edit-only{display:none}
-dialog{width:min(92vw,520px);max-height:86dvh;overflow:auto;margin:auto;padding:14px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:14px}
-dialog::backdrop{background:rgba(0,0,0,.72)}
-figure{display:grid;gap:8px;margin-bottom:16px}
-figure img{width:100%;border-radius:8px}
-
-#dlg{width:min(96vw,760px)}
-#list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:14px}
-figure{position:relative;min-width:0;margin:0;padding:8px;background:#111;border:1px solid var(--line);border-radius:10px}
-figure img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:6px}figure .del{justify-self:start;padding:4px 10px;font-size:12px}
-figure label{display:flex;align-items:center;gap:7px;font-size:12px;margin-top:6px;overflow-wrap:anywhere}
-figure input{accent-color:var(--amber)}
-@media(min-width:560px){#list{grid-template-columns:repeat(4,minmax(0,1fr))}}
-.rot{position:absolute;left:10px;right:10px;top:10px;z-index:2;display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 12px;background:rgba(29,28,20,.94);border:1px solid var(--amber);border-radius:10px;font-size:13px}
-@media (orientation:landscape) and (max-height:560px){body{grid-template-columns:minmax(0,1fr) 120px;grid-template-rows:auto minmax(0,1fr)}header{grid-column:1/-1;padding:4px 14px}.ctl{padding:4px 6px 8px;align-content:center}.dock{flex-direction:column;gap:12px}.seg{flex-direction:column}.shutter{width:64px;height:64px}.panel{left:auto;width:360px;max-height:92dvh}}
-canvas{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
-.panel{position:fixed;z-index:20;left:8px;right:8px;bottom:calc(env(safe-area-inset-bottom) + 8px);max-height:68dvh;overflow:auto}
-.seg{display:flex;justify-content:center;gap:6px}
-.hud{position:absolute;inset:0;z-index:3;pointer-events:none;display:grid;grid-template-rows:auto 1fr;padding:12px;text-shadow:0 1px 3px #000}
-.val{display:grid;gap:6px;justify-items:center}.val i{width:70%;height:4px;background:#0008;border-radius:2px}.val b{display:block;height:100%;background:var(--amber)}
-.opts{place-self:center;display:grid;gap:2px;min-width:200px;padding:6px;background:#14130ed9;border-radius:12px}
-.opts div{display:flex;justify-content:space-between;gap:20px;padding:6px 12px;border-radius:8px}.opts .on{background:var(--amber);color:#1a0f02;text-shadow:none;font-weight:600}
-@media print{body{display:block;height:auto;overflow:visible;padding:0;background:#fff;color:#000}}
-.toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 96px);transform:translateX(-50%);z-index:99;max-width:88vw;padding:10px 16px;background:var(--panel);color:var(--ink);border:1px solid var(--amber);border-radius:10px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s}.toast.on{opacity:1}
-.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:10px;font-size:13px;color:var(--mute)}
-.acts{display:flex;gap:6px;flex-wrap:wrap}
+@media (orientation:landscape) and (max-height:560px){body{grid-template-rows:minmax(0,1fr);grid-template-columns:auto minmax(0,1fr) auto}.top{flex-direction:column;padding:12px 10px}.ctl{padding:8px 14px;align-content:center;justify-items:center}.dock{flex-direction:column-reverse;gap:18px}.modes{flex-direction:column;gap:2px;order:2}}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01s!important;transition:none!important}}
 </style>
 </head>
 <body data-mode="live">
-<header><h1>Shutter Drag</h1><span id="state" aria-live="polite"></span></header>
-
-<main class="stage">
-  <video id="vid" autoplay playsinline muted></video>
-  <canvas id="disp" aria-label="Kamera görüntüsü"></canvas>
-  <div class="flash" id="flash"></div>
-  <div class="rot" id="rot" hidden><span id="rt"></span><button class="btn" id="fs">Tam ekran kilitle</button></div>
-  <div class="msg" id="msg" hidden>
-    <p id="mt"></p>
-    <div class="row"><button class="btn" id="retry">Kamerayı aç</button><button class="btn" data-open>Fotoğraf seç</button></div>
-  </div>
-  <div class="hud" id="hud" hidden><div class="val"><span id="hv"></span><i><b id="hb"></b></i></div><div class="opts" id="ho"></div></div>
-</main>
-
-<div class="ctl">
-  <div class="seg" role="group" aria-label="Çekim yönü"><button class="btn" data-o="portrait">Dikey</button><button class="btn" data-o="landscape">Yatay</button><button class="btn" id="cfg" aria-expanded="false">Menü</button></div>
-  <div class="dock">
-    <button class="btn round" id="gal" aria-label="Çekimlerim"><img id="th" alt="" hidden><span id="cnt">Çekim</span></button>
-    <button class="shutter" id="shutter" aria-label="Fotoğraf çek"></button>
-    <button class="btn round live-only" id="flip" aria-label="Kamerayı çevir">Çevir</button>
-    <button class="btn round edit-only" id="back" aria-label="Kameraya dön">Geri</button>
-  </div>
+<div class="top">
+<button class="ic live-only" data-t="flash" aria-pressed="false" aria-label="Arka perde flaşı"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></button>
+<button class="ic" data-t="stamp" aria-pressed="true" aria-label="Tarih damgası"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></button>
+<button class="ic" id="cfg" aria-expanded="false" aria-label="Ayarlar"><svg viewBox="0 0 24 24"><path d="M3 7h3M12 7h9M3 17h9M18 17h3"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></svg></button>
 </div>
-  <section class="panel" id="panel" hidden aria-label="Menü">
-    <div class="row"><button class="btn" data-p="light" aria-pressed="true">Hafif bar kayması</button><button class="btn" data-p="heavy" aria-pressed="false">Yoğun gece kayması</button></div>
-    <div class="row"><button class="btn live-only" data-t="flash" aria-pressed="false">Arka perde flaşı</button><button class="btn" data-t="stamp" aria-pressed="true">Tarih damgası</button><button class="btn live-only" data-t="adapt" aria-pressed="true">Hareket uyarlamalı</button></div>
-    <div class="row"><button class="btn" data-open>Fotoğraf aç</button><button class="btn" id="zine">A4 PDF</button><button class="btn" id="shut">Menüyü kapat</button></div>
-    <label class="sl"><span>Kayma</span><input type="range" data-k="drag" min="0.4" max="0.93" step="0.01"><output></output></label>
-    <label class="sl"><span>Titreme</span><input type="range" data-k="off" min="0" max="16" step="1"><output></output></label>
-    <label class="sl"><span>Solukluk</span><input type="range" data-k="tint" min="0.2" max="0.6" step="0.01"><output></output></label>
-    <label class="sl"><span>Kumlanma</span><input type="range" data-k="grain" min="0" max="40" step="1"><output></output></label>
-    <label class="sl"><span>Vinyet</span><input type="range" data-k="vig" min="0" max="0.8" step="0.05"><output></output></label>
-    <label class="sl"><span>Parlama</span><input type="range" data-k="bloom" min="0" max="0.6" step="0.05"><output></output></label>
-    <label class="sl edit-only"><span>Kayma açısı</span><input type="range" data-k="angle" min="0" max="180" step="1"><output></output></label>
-    <label class="sl"><span>Damga yılı</span>
-      <select id="year"><option value="2004">2004</option><option value="2005">2005</option><option value="2006" selected>2006</option><option value="2007">2007</option><option value="2008">2008</option><option value="real">Bugünün yılı</option></select><span></span></label>
-    <label class="sl"><span>Çözünürlük</span><select id="res"><option value="640">Hızlı 640</option><option value="960">Dengeli 960</option><option value="1280">Yüksek 1280</option><option value="1600">Maks. 1600</option></select><span></span></label>
-  </section>
-
-<dialog id="dlg"><div class="seg bar"><button class="btn" data-g="portrait">Dikey</button><button class="btn" data-g="landscape">Yatay</button></div><div class="bar"><span id="sel"></span><span class="row"><button class="btn" id="all">Tümü</button><button class="btn" id="none">Hiçbiri</button></span></div><div id="list"></div><div class="row"><label><input type="checkbox" id="bw"> Siyah-beyaz</label><label><input type="checkbox" id="cut" checked> Kesim çizgileri</label></div><div class="row" id="out" hidden><button class="btn" id="dl">PDF indir</button><button class="btn" id="sh">Paylaş</button></div><div class="row"><button class="btn" id="toCards">A4 PDF oluştur</button><button class="btn" id="toZine">Mini zine (4×4)</button><button class="btn" id="close">Kapat</button></div></dialog>
+<main class="stage">
+<video id="vid" autoplay playsinline muted></video>
+<canvas id="disp" aria-label="Kamera görüntüsü"></canvas>
+<div class="flash" id="flash"></div>
+<button class="rot" id="rot" hidden><span id="rt"></span></button>
+<div class="msg" id="msg" hidden><p id="mt"></p><button class="link" id="retry">Kamerayı aç</button><button class="link" data-open>Fotoğraf seç</button></div>
+<div class="hud" id="hud" hidden><div class="val"><span id="hv"></span><i><b id="hb"></b></i></div><div class="opts" id="ho"></div></div>
+</main>
+<div class="ctl">
+<div class="modes" role="group" aria-label="Çekim yönü"><button data-o="portrait">DİKEY</button><button data-o="landscape">YATAY</button></div>
+<div class="dock">
+<button class="thumb" id="gal" aria-label="Albüm"><img id="th" alt="" hidden><span id="cnt"></span></button>
+<button class="shutter" id="shutter" aria-label="Fotoğraf çek"></button>
+<button class="ic live-only" id="flip" aria-label="Kamerayı çevir"><svg viewBox="0 0 24 24"><path d="M4 11a8 8 0 0 1 14-5l2 2M20 3v5h-5M20 13a8 8 0 0 1-14 5l-2-2M4 21v-5h5"/></svg></button>
+<button class="ic edit-only" id="back" aria-label="Kameraya dön">✕</button>
+</div>
+</div>
+<section class="sheet panel" id="panel" hidden aria-label="Ayarlar">
+<button class="link end" id="shut">Bitti</button>
+<div class="seg"><button data-p="light" aria-pressed="true">Hafif kayma</button><button data-p="heavy" aria-pressed="false">Gece kayması</button></div>
+<div class="group">
+<label class="cell sl"><span>Kayma</span><input type="range" data-k="drag" min="0.4" max="0.93" step="0.01"><output></output></label>
+<label class="cell sl"><span>Titreme</span><input type="range" data-k="off" min="0" max="16" step="1"><output></output></label>
+<label class="cell sl"><span>Solukluk</span><input type="range" data-k="tint" min="0.2" max="0.6" step="0.01"><output></output></label>
+<label class="cell sl"><span>Kumlanma</span><input type="range" data-k="grain" min="0" max="40" step="1"><output></output></label>
+<label class="cell sl"><span>Vinyet</span><input type="range" data-k="vig" min="0" max="0.8" step="0.05"><output></output></label>
+<label class="cell sl"><span>Parlama</span><input type="range" data-k="bloom" min="0" max="0.6" step="0.05"><output></output></label>
+<label class="cell sl edit-only"><span>Kayma açısı</span><input type="range" data-k="angle" min="0" max="180" step="1"><output></output></label>
+</div>
+<div class="group">
+<label class="cell live-only">Hareket uyarlamalı<input type="checkbox" role="switch" data-t="adapt" checked></label>
+<label class="cell">Çözünürlük<select id="res"><option value="640">Hızlı 640</option><option value="960">Dengeli 960</option><option value="1280">Yüksek 1280</option><option value="1600">Maks. 1600</option></select></label>
+<button class="cell link" data-open>Cihazdan fotoğraf aç</button>
+</div>
+</section>
+<dialog id="dlg">
+<div class="nav"><button class="link" id="close">Bitti</button><div class="seg"><button data-g="portrait">Dikey</button><button data-g="landscape">Yatay</button></div><button class="link" id="selb">Seç</button></div>
+<div id="list"></div>
+<div class="tool" id="tool" hidden><button class="link" id="all">Tümü</button><span id="sel"></span><button class="link" id="toCards">A4 PDF</button><button class="link red" id="delsel">Sil</button></div>
+</dialog>
+<dialog id="view">
+<div class="nav"><button class="link" id="vback">‹ Albüm</button><span id="vdate"></span><span></span></div>
+<div class="ph" id="vph"></div>
+<div class="tool"><button class="link" id="vshare">Paylaş</button><button class="link" id="vstamp"></button><button class="link red" id="vdel">Sil</button></div>
+</dialog>
+<dialog class="sheet" id="psheet">
+<h2 id="ptitle"></h2>
+<div class="group"><label class="cell">Siyah-beyaz<input type="checkbox" role="switch" id="bw"></label><label class="cell">Kesim çizgileri<input type="checkbox" role="switch" id="cut" checked></label></div>
+<button class="primary" id="make">PDF oluştur</button>
+<button class="link" id="toZine">Mini zine yazdır</button>
+<button class="link" id="pclose">Vazgeç</button>
+</dialog>
+<span id="state" hidden></span>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <input type="file" id="file" accept="image/*" hidden>
 
 <script>
 const $=s=>document.querySelector(s),mk=(w=1,h=1)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
-const S={drag:.76,off:4,tint:.35,grain:18,angle:17,year:'2006',adapt:true,flash:false,stamp:true,facing:'environment',mode:'live',vig:.3,bloom:.2,res:960,orient:'landscape'};
-try{const z=JSON.parse(localStorage.getItem('sd-lens')||'{}');['res','vig','bloom'].forEach(k=>{if(typeof z[k]==='number')S[k]=z[k]});if(z.orient==='portrait')S.orient=z.orient}catch(e){}
-const sv=()=>{try{localStorage.setItem('sd-lens',JSON.stringify({res:S.res,vig:S.vig,bloom:S.bloom,orient:S.orient}))}catch(e){}};
+const S={drag:.76,off:4,tint:.35,grain:18,angle:17,year:'2006',adapt:true,flash:false,stamp:true,facing:'environment',mode:'live',vig:.3,bloom:.2,res:1280,orient:'landscape'};
+try{const z=JSON.parse(localStorage.getItem('sd-lens')||'{}');['res','vig','bloom'].forEach(k=>{if(typeof z[k]==='number')S[k]=z[k]});if(z.orient==='portrait')S.orient=z.orient;if(z.stamp===false)S.stamp=false;if(!z.v&&S.res===960)S.res=1280}catch(e){}
+const sv=()=>{try{localStorage.setItem('sd-lens',JSON.stringify({res:S.res,vig:S.vig,bloom:S.bloom,orient:S.orient,stamp:S.stamp,v:3}))}catch(e){}};
 const PRE={light:{drag:.76,off:4,tint:.35,grain:18},heavy:{drag:.89,off:11,tint:.45,grain:26}};
 const vid=$('#vid'),disp=$('#disp'),d=disp.getContext('2d');
 const acc=mk(),prev=mk(),base=mk(),snap=mk(),srcC=mk(),grC=mk(128,128),sm=mk(),mc=mk();
@@ -129,24 +142,23 @@ const shots=[];
 const vgc=mk(),blc=mk(),blx=blc.getContext('2d'),GR=[];let gp=null,srcBM=null,tt=0;
 /* CCD grain: 5 adet 256×256 doku bir kez üretilir, her karede biri seçilir (tekrar eden desen yok, kare başı üretim maliyeti yok) */
 function bank(){for(let n=0;n<5;n++){const c=mk(256,256),x=c.getContext('2d'),id=x.createImageData(256,256),p=id.data;for(let i=0;i<p.length;i+=4){const v=128+(Math.random()-.5)*240;p[i]=v+(Math.random()-.5)*60;p[i+1]=v+(Math.random()-.5)*60;p[i+2]=v+(Math.random()-.5)*60;p[i+3]=255}x.putImageData(id,0,0);GR.push(d.createPattern(c,'repeat'))}}
-function toast(t){const e=$('#toast'),h=$('#dlg').open?$('#dlg'):document.body;if(e.parentNode!==h)h.append(e);e.textContent=t;e.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('on'),2600)}
+function toast(t){const e=$('#toast'),h=[...document.querySelectorAll('dialog[open]')].pop()||document.body;if(e.parentNode!==h)h.append(e);e.textContent=t;e.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('on'),2600)}
 function fit(){crop(srcBM.width,srcBM.height);setSize(cw,ch);srcx.drawImage(srcBM,cx,cy,cw,ch,0,0,W,H);dirty=true}
-function info(){const n=selectedIds.size;$('#out').hidden=true;$('#sel').textContent=n+' seçili · '+Math.ceil(n/per())+' A4 sayfa'}
-function pick(on){selectedIds=new Set(on?shots.filter(s=>s.o===gv).map(s=>s.id):[]);document.querySelectorAll('#list input').forEach(c=>c.checked=on);info()}
-async function exportPhoto(s){
-  const file=new File([s.b],s.n,{type:'image/jpeg'});
-  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file]});return}}catch(e){if(e.name==='AbortError')return}
-  const a=document.createElement('a');a.href=s.u;a.download=s.n;document.body.append(a);a.click();a.remove();toast('Fotoğraf indirildi');
-}
-let gv=S.orient,pdf=null;
-const per=()=>gv==='portrait'?9:8,orientOf=u=>new Promise(r=>{const i=new Image();i.onload=()=>r(i.naturalHeight>i.naturalWidth?'portrait':'landscape');i.onerror=()=>r('landscape');i.src=u});
+function info(){const n=selectedIds.size;$('#tool').hidden=!picking;$('#selb').textContent=picking?'Vazgeç':'Seç';$('#sel').textContent=n?n+' seçili':'Fotoğraf seç';$('#toCards').disabled=$('#delsel').disabled=!n;document.querySelectorAll('.tile').forEach(t=>t.setAttribute('aria-pressed',String(selectedIds.has(t.dataset.id))))}
+function pick(on){selectedIds=new Set(on?mine().map(s=>s.id):[]);info()}
+let gv=S.orient,pdf=null,picking=false,cur=null,vfile=null;
+const per=()=>gv==='portrait'?9:8,mine=()=>shots.filter(s=>s.o===gv),orientOf=u=>new Promise(r=>{const i=new Image();i.onload=()=>r(i.naturalHeight>i.naturalWidth?'portrait':'landscape');i.onerror=()=>r('landscape');i.src=u});
+async function compose(s){const i=new Image();i.src=s.u;await i.decode();const c=mk(i.naturalWidth,i.naturalHeight),x=c.getContext('2d');x.drawImage(i,0,0);if(s.date&&s.st)drawStamp(x,c.width,c.height,s.date);return c}
+function save(f){const a=document.createElement('a'),u=URL.createObjectURL(f);a.href=u;a.download=f.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)}
+const give=f=>navigator.canShare&&navigator.canShare({files:[f]})?navigator.share({files:[f]}).catch(e=>{if(e.name!=='AbortError')save(f)}):save(f);
 const DB_NAME='shutter-drag-album', DB_STORE='photos';
 let selectedIds=new Set();
 function openAlbumDB(){return new Promise((resolve,reject)=>{const req=indexedDB.open(DB_NAME,1);req.onupgradeneeded=()=>req.result.createObjectStore(DB_STORE,{keyPath:'id'});req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)})}
-async function savePhoto(blob,name){try{const db=await openAlbumDB(),id='p-'+Date.now()+'-'+Math.random().toString(36).slice(2,7);await new Promise((res,rej)=>{const tx=db.transaction(DB_STORE,'readwrite');tx.objectStore(DB_STORE).put({id,blob,name,created:Date.now()});tx.oncomplete=res;tx.onerror=()=>rej(tx.error)});db.close();return id}catch(e){console.warn('Albüm kaydı başarısız',e);return null}}
-async function loadAlbum(){try{const db=await openAlbumDB(),items=await new Promise((res,rej)=>{const r=db.transaction(DB_STORE).objectStore(DB_STORE).getAll();r.onsuccess=()=>res(r.result||[]);r.onerror=()=>rej(r.error)});db.close();items.sort((a,b)=>b.created-a.created);for(const x of items){if(!shots.some(s=>s.id===x.id)){const u=URL.createObjectURL(x.blob);shots.push({id:x.id,b:x.blob,u,n:x.name,o:await orientOf(u)})}}refreshThumb()}catch(e){console.warn('Albüm açılamadı',e)}}
+async function savePhoto(blob,name,extra){try{const db=await openAlbumDB(),id='p-'+Date.now()+'-'+Math.random().toString(36).slice(2,7);await new Promise((res,rej)=>{const tx=db.transaction(DB_STORE,'readwrite');tx.objectStore(DB_STORE).put({id,blob,name,created:Date.now(),...extra});tx.oncomplete=res;tx.onerror=()=>rej(tx.error)});db.close();return id}catch(e){console.warn('Albüm kaydı başarısız',e);return null}}
+async function loadAlbum(){try{const db=await openAlbumDB(),items=await new Promise((res,rej)=>{const r=db.transaction(DB_STORE).objectStore(DB_STORE).getAll();r.onsuccess=()=>res(r.result||[]);r.onerror=()=>rej(r.error)});db.close();items.sort((a,b)=>b.created-a.created);for(const x of items){if(!shots.some(s=>s.id===x.id)){const u=URL.createObjectURL(x.blob);shots.push({id:x.id,b:x.blob,u,n:x.name,date:x.date,st:x.st,o:await orientOf(u)})}}refreshThumb()}catch(e){console.warn('Albüm açılamadı',e)}}
 async function deletePhoto(id){try{const db=await openAlbumDB();await new Promise((res,rej)=>{const tx=db.transaction(DB_STORE,'readwrite');tx.objectStore(DB_STORE).delete(id);tx.oncomplete=res;tx.onerror=()=>rej(tx.error)});db.close();return true}catch(e){console.warn('Silinemedi',e);return false}}
-function refreshThumb(){if(shots[0]){$('#th').src=shots[0].u;$('#th').hidden=false;$('#cnt').hidden=true}else{$('#th').hidden=true;$('#cnt').hidden=false;$('#cnt').textContent='Çekim'}}
+async function setStamp(s){try{const db=await openAlbumDB(),tx=db.transaction(DB_STORE,'readwrite'),os=tx.objectStore(DB_STORE),r=os.get(s.id);r.onsuccess=()=>{if(r.result)os.put({...r.result,st:s.st})};tx.oncomplete=()=>db.close()}catch(e){console.warn(e)}}
+function refreshThumb(){if(shots[0]){$('#th').src=shots[0].u;$('#th').hidden=false;$('#cnt').hidden=true}else{$('#th').hidden=true;$('#cnt').hidden=false;$('#cnt').textContent=''}}
 
 
 /* Tuval boyutu: uzun kenar en fazla 960 px (720p–960p aralığı) */
@@ -231,15 +243,11 @@ function render(src){
   d.globalCompositeOperation='source-over';d.globalAlpha=1;
 }
 
-/* Retro tarih damgası: '06 11 24 */
-function stamp(){
-  if(!S.stamp)return;
-  const n=new Date(),p=x=>String(x).padStart(2,'0'),y=S.year==='real'?n.getFullYear():+S.year;
-  const txt="'"+p(y%100)+' '+p(n.getMonth()+1)+' '+p(n.getDate()),fs=Math.round(Math.min(W,H)*.055);
-  d.save();d.font='700 '+fs+'px "Courier New",monospace';d.textAlign='right';d.textBaseline='bottom';
-  d.fillStyle='#ff8a1f';d.shadowColor='rgba(255,70,0,.95)';d.shadowBlur=fs*.5;d.fillText(txt,W-fs*.7,H-fs*.7);
-  d.shadowBlur=fs*.12;d.fillText(txt,W-fs*.7,H-fs*.7);d.restore();
-}
+/* Tarih damgası: gerçek tarih (GG.AA.YYYY); açılan fotoğrafta çekildiği gün */
+const fmtD=t=>new Date(t).toLocaleDateString('tr-TR',{day:'2-digit',month:'2-digit',year:'numeric'});
+function drawStamp(c,w,h,t){const f=Math.round(Math.min(w,h)*.05);c.save();c.font='700 '+f+'px "Courier New",monospace';c.textAlign='right';c.textBaseline='bottom';c.fillStyle='#ff8a1f';c.shadowColor='rgba(255,70,0,.95)';c.shadowBlur=f*.35;c.fillText(fmtD(t),w-f*.7,h-f*.6);c.restore()}
+function stamp(){if(S.stamp)drawStamp(d,W,H,S.date||Date.now())}
+async function photoDate(f){const t=new TextDecoder('latin1').decode(await f.slice(0,262144).arrayBuffer()),m=(t.match(/(19|20)\d\d:[01]\d:[0-3]\d [0-2]\d:\d\d:\d\d/g)||[]).sort()[0];if(!m)return f.lastModified||Date.now();const[y,mo,g]=m.split(/[: ]/);return new Date(y,mo-1,g,12).getTime()}
 function paint(src){render(src);stamp()}
 
 function tick(t){
@@ -252,18 +260,17 @@ function tick(t){
   }else if(dirty){dirty=false;edit()}
 }
 
-/* Deklanşör: arka perde flaşı = 400 ms iz topla, sonra beyazlat + son kareyi %85 opaklıkla bas */
+/* Deklanşör: fotoğraf damgasız saklanır, tarih ayrı tutulur; böylece sonradan kaldırılabilir */
 async function shoot(){
   if(freeze||!W)return;
-  const btn=$('#shutter');btn.disabled=true;
-  if(S.mode==='live'&&S.flash){
-    await new Promise(r=>setTimeout(r,400));freeze=true;
-    render(base);nx.clearRect(0,0,W,H);nx.drawImage(disp,0,0);
-    d.fillStyle='#fff';d.fillRect(0,0,W,H);d.globalAlpha=.85;d.drawImage(snap,0,0);d.globalAlpha=1;stamp();
-    const fl=$('#flash');fl.classList.remove('go');void fl.offsetWidth;fl.classList.add('go');
-  }else freeze=true;
+  const btn=$('#shutter'),fl=$('#flash'),fs=S.mode==='live'&&S.flash;btn.disabled=true;
+  if(fs)await new Promise(r=>setTimeout(r,400));
+  freeze=true;render(S.mode==='edit'?acc:base);
+  if(fs){nx.clearRect(0,0,W,H);nx.drawImage(disp,0,0);d.fillStyle='#fff';d.fillRect(0,0,W,H);d.globalAlpha=.85;d.drawImage(snap,0,0);d.globalAlpha=1}
+  fl.className='flash';void fl.offsetWidth;fl.className='flash go'+(fs?' white':'');
+  const date=S.date||Date.now(),st=S.stamp;
   disp.toBlob(async b=>{
-    if(b){const n='shutter-drag-'+Date.now()+'.jpg',u=URL.createObjectURL(b),id=(await savePhoto(b,n))||'t-'+Date.now();shots.unshift({id,b,u,n,o:await orientOf(u)});refreshThumb();toast(id[0]==='p'?'Albüme kaydedildi':'Albüm kalıcı değil; bu oturumda kalır');if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}
+    if(b){const n='shutter-drag-'+Date.now()+'.jpg',u=URL.createObjectURL(b),id=(await savePhoto(b,n,{date,st}))||'t-'+Date.now();shots.unshift({id,b,u,n,date,st,o:await orientOf(u)});refreshThumb();if(id[0]!=='p')toast('Albüm kalıcı değil; bu oturumda kalır');else if(S.mode==='edit')toast('Albüme kaydedildi');if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}
     freeze=false;dirty=S.mode==='edit';btn.disabled=false;
   },'image/jpeg',.95);
 }
@@ -283,12 +290,12 @@ async function start(){
     msg(e.name==='NotAllowedError'?'Kamera izni verilmedi. Tarayıcı ayarlarından kamera iznini aç ve tekrar dene.':'Kamera açılamadı. Başka bir uygulama kullanıyor olabilir; kapatıp tekrar dene.');
   }
 }
-function setMode(m){S.mode=m;document.body.dataset.mode=m;$('#shutter').setAttribute('aria-label',m==='edit'?'Fotoğrafı kaydet':'Fotoğraf çek');label();hint()}
+function setMode(m){S.mode=m;if(m==='live')S.date=null;document.body.dataset.mode=m;$('#shutter').setAttribute('aria-label',m==='edit'?'Fotoğrafı kaydet':'Fotoğraf çek');label();hint()}
 async function loadImage(f){
   if(!f)return;
   try{
     const bm=await createImageBitmap(f,{imageOrientation:'from-image'});
-    stopCam();setMode('edit');if(srcBM&&srcBM.close)srcBM.close();srcBM=bm;fit();
+    const dt=await photoDate(f);stopCam();setMode('edit');S.date=dt;if(srcBM&&srcBM.close)srcBM.close();srcBM=bm;fit();
     msg(null);dirty=true;
   }catch(e){msg('Bu fotoğraf açılamadı. JPEG veya PNG dene.')}
 }
@@ -300,39 +307,52 @@ function sync(){sliders.forEach(i=>{i.value=S[i.dataset.k];i.nextElementSibling.
 function mark(p){document.querySelectorAll('[data-p]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.p===p)))}
 sliders.forEach(i=>i.oninput=()=>{S[i.dataset.k]=+i.value;i.nextElementSibling.value=fmt(i.dataset.k,i.value);mark(null);dirty=true;sv()});
 document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{Object.assign(S,PRE[b.dataset.p]);sync();mark(b.dataset.p);dirty=true});
-document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{const k=b.dataset.t;S[k]=!S[k];b.setAttribute('aria-pressed',String(S[k]));dirty=true});
-$('#year').onchange=e=>{S.year=e.target.value;dirty=true};
+document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{const k=b.dataset.t;S[k]=!S[k];b.setAttribute('aria-pressed',String(S[k]));dirty=true;sv();if(k!=='adapt')toast((k==='stamp'?'Tarih damgası ':'Flaş ')+(S[k]?'açık':'kapalı'))});
 document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>$('#file').click());
-$('#file').onchange=e=>{loadImage(e.target.files[0]);e.target.value=''};
+$('#file').onchange=e=>{menu(false);loadImage(e.target.files[0]);e.target.value=''};
 $('#retry').onclick=()=>{setMode('live');start()};
 $('#back').onclick=()=>{setMode('live');W=0;vw=0;start()};
 $('#flip').onclick=()=>{S.facing=S.facing==='user'?'environment':'user';start()};
 $('#shutter').onclick=shoot;
 $('#close').onclick=()=>$('#dlg').close();
 function openGallery(){
-  const l=$('#list');l.textContent='';const mine=shots.filter(s=>s.o===gv);selectedIds=new Set(mine.map(s=>s.id));
+  const l=$('#list');l.textContent='';l.dataset.o=gv;
   document.querySelectorAll('[data-g]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.g===gv)));
-  if(!mine.length){const p=document.createElement('p');p.textContent='Bu yönde fotoğraf yok. Yönü seçip deklanşöre bas.';p.style.gridColumn='1/-1';l.append(p)}
-  mine.forEach(s=>{
-    const f=document.createElement('figure'),im=new Image(),lab=document.createElement('label'),cb=document.createElement('input'),name=document.createElement('span');
-    im.src=s.u;im.alt='Albüm fotoğrafı';cb.type='checkbox';cb.checked=!!s.id;cb.disabled=!s.id;
-    cb.onchange=()=>{if(cb.checked)selectedIds.add(s.id);else selectedIds.delete(s.id);info()};
-    name.textContent=s.n;lab.append(cb,name);
-    const del=document.createElement('button');del.className='btn del';del.textContent='Sil';del.disabled=!s.id;
-    del.onclick=async()=>{if(!confirm('Bu fotoğraf albümden silinsin mi?'))return;if(await deletePhoto(s.id)){const i=shots.indexOf(s);if(i>-1)shots.splice(i,1);URL.revokeObjectURL(s.u);selectedIds.delete(s.id);f.remove();refreshThumb();info()}};
-    const ex=document.createElement('button'),ac=document.createElement('div');ex.className='btn del';ex.textContent='Kaydet';ex.onclick=()=>exportPhoto(s);ac.className='acts';ac.append(del,ex);f.append(im,lab,ac);l.append(f);
+  if(!mine().length){const p=document.createElement('p');p.textContent='Bu yönde henüz fotoğraf yok.';l.append(p)}
+  mine().forEach(s=>{
+    const b=document.createElement('button'),im=new Image();b.className='tile';b.dataset.id=s.id;im.src=s.u;im.alt='Fotoğraf';b.append(im);
+    if(s.date&&s.st){const i=document.createElement('i');i.textContent=fmtD(s.date);b.append(i)}
+    b.onclick=()=>{if(!picking)return show(s);if(!selectedIds.delete(s.id))selectedIds.add(s.id);info()};l.append(b);
   });
   info();if(!$('#dlg').open)$('#dlg').showModal();
 }
-$('#gal').onclick=()=>{gv=S.orient;openGallery()};
-document.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{gv=b.dataset.g;openGallery()});
-function makeZine(){
+async function show(s){
+  cur=s;vfile=null;$('#vph').textContent='';$('#vdate').textContent=s.date?fmtD(s.date):'';
+  $('#vstamp').hidden=!s.date;$('#vstamp').textContent=s.st?'Tarihi kaldır':'Tarih ekle';
+  if(!$('#view').open)$('#view').showModal();
+  const c=await compose(s);if(cur!==s)return;$('#vph').replaceChildren(c);
+  c.toBlob(b=>{if(cur===s&&b)vfile=new File([b],s.n,{type:'image/jpeg'})},'image/jpeg',.95);
+}
+async function dropShots(list){
+  if(!list.length||!confirm(list.length+' fotoğraf silinsin mi?'))return false;
+  for(const s of list){if(s.id[0]==='p'&&!await deletePhoto(s.id))continue;shots.splice(shots.indexOf(s),1);URL.revokeObjectURL(s.u);selectedIds.delete(s.id)}
+  refreshThumb();openGallery();return true;
+}
+$('#gal').onclick=()=>{gv=S.orient;picking=false;selectedIds.clear();openGallery()};
+document.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{gv=b.dataset.g;selectedIds.clear();openGallery()});
+$('#selb').onclick=()=>{picking=!picking;selectedIds.clear();info()};
+$('#vback').onclick=()=>$('#view').close();
+$('#vshare').onclick=()=>{if(vfile)give(vfile)};
+$('#vstamp').onclick=()=>{cur.st=!cur.st;setStamp(cur);show(cur);openGallery()};
+$('#vdel').onclick=async()=>{if(await dropShots([cur]))$('#view').close()};
+$('#delsel').onclick=()=>dropShots(shots.filter(s=>selectedIds.has(s.id)));
+async function makeZine(){
   const chosen=shots.filter(s=>selectedIds.has(s.id)).slice(0,16),tall=gv==='portrait';
   if(!chosen.length){toast('Önce albümden en az bir fotoğraf seç.');return}
   const cells=[8,7,6,5,9,10,3,4,12,11,2,1,13,14,16,15];
-  const imgs=chosen.map(s=>s.u);
-  const pages=cells.map((num,i)=>{const cover=(num===1||num===16),src=imgs[num-1];return `<section class="page ${((i<4)||(i>=8&&i<12))?'upside':''}">${src?`<img src="${src}" alt="">`:''}<span class="pnum">${cover?(num===1?'ÖN KAPAK':'ARKA KAPAK'):num}</span></section>`}).join('');
   const w=window.open('','_blank');if(!w){toast('Yazdırma sayfası açılamadı. Tarayıcıda açılır pencere izni ver.');return}
+  const imgs=await Promise.all(chosen.map(async s=>(await compose(s)).toDataURL('image/jpeg',.92)));
+  const pages=cells.map((num,i)=>{const cover=(num===1||num===16),src=imgs[num-1];return `<section class="page ${((i<4)||(i>=8&&i<12))?'upside':''}">${src?`<img src="${src}" alt="">`:''}<span class="pnum">${cover?(num===1?'ÖN KAPAK':'ARKA KAPAK'):num}</span></section>`}).join('');
   w.document.open();w.document.write(`<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>A4 Photo Zine</title><style>
   *{box-sizing:border-box}html,body{margin:0;background:#e9e9e9;font:12px Arial,sans-serif;color:#111}.toolbar{padding:12px;text-align:center;background:#222;color:#fff;position:sticky;top:0;z-index:2}.toolbar button{padding:10px 16px;border:0;border-radius:7px;font-weight:bold}.toolbar p{margin:8px 0 0;font-size:12px}.sheet{width:210mm;height:297mm;margin:12px auto;background:white;padding:5mm;display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(4,1fr);position:relative;break-after:page}.page{position:relative;border:1px dashed #aaa;display:flex;align-items:center;justify-content:center;overflow:hidden}.page img{position:absolute;left:50%;top:50%;width:61mm;height:45.75mm;object-fit:cover;filter:grayscale(1);background:#fff;transform:translate(-50%,-50%) rotate(90deg)}.page.upside img{transform:translate(-50%,-50%) rotate(270deg)}.page.upside .pnum{transform:rotate(180deg)}.pnum{position:absolute;bottom:2mm;right:2mm;background:#fffC;padding:1mm 1.5mm;font-size:8pt}.page:before,.page:after{content:"";position:absolute;width:4mm;height:4mm;border-color:#111;border-style:solid;z-index:1}.page:before{top:0;left:0;border-width:1px 0 0 1px}.page:after{right:0;bottom:0;border-width:0 1px 1px 0}.guides{position:absolute;inset:5mm;pointer-events:none;border:1px solid #7c8790}.guide-note{position:absolute;bottom:1mm;left:5mm;right:5mm;text-align:center;font-size:7pt;color:#555}.fold-v{position:absolute;left:50%;top:5mm;bottom:5mm;border-left:1px dotted #555}.fold-h{position:absolute;top:50%;left:5mm;right:5mm;border-top:1px dotted #555}
   ${tall?'.page img{width:45.75mm;height:61mm;transform:translate(-50%,-50%)}.page.upside img{transform:translate(-50%,-50%) rotate(180deg)}':''}@page{size:A4 portrait;margin:0}@media print{html,body{background:#fff}.toolbar{display:none}.sheet{margin:0;box-shadow:none}.page{border-color:#aaa}}
@@ -342,16 +362,16 @@ function makeZine(){
 async function makePDF(){
   const list=shots.filter(s=>selectedIds.has(s.id));if(!list.length){toast('Önce en az bir fotoğraf seç.');return}
   const tall=gv==='portrait',[cols,rows,kw,kh,pad]=tall?[3,3,65,90,3]:[2,4,95,70,4.5],iw=kw-pad*2,ih=tall?iw*4/3:iw*3/4;
-  const c=mk(2480,3508),x=c.getContext('2d',{willReadFrequently:true}),m=2480/210,n=per(),pages=[],bw=$('#bw').checked,btn=$('#toCards');
+  const c=mk(2480,3508),x=c.getContext('2d',{willReadFrequently:true}),m=2480/210,n=per(),pages=[],bw=$('#bw').checked,btn=$('#make');
   btn.disabled=true;toast('PDF hazırlanıyor…');
   try{
     for(let p=0;p<list.length;p+=n){
       x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);
       for(let k=0;k<n&&p+k<list.length;k++){
-        const im=new Image();im.src=list[p+k].u;await im.decode();
+        const im=await compose(list[p+k]);
         const X=(210-cols*kw)/2+(k%cols)*kw,Y=(297-rows*kh)/2+Math.floor(k/cols)*kh,r=[(X+pad)*m,(Y+(tall?3:2.5))*m,iw*m,ih*m].map(Math.round);
-        const a=r[2]/r[3];let w=im.naturalWidth,h=im.naturalHeight;if(w/h>a)w=h*a;else h=w/a;
-        x.drawImage(im,(im.naturalWidth-w)/2,(im.naturalHeight-h)/2,w,h,...r);
+        const a=r[2]/r[3];let w=im.width,h=im.height;if(w/h>a)w=h*a;else h=w/a;
+        x.drawImage(im,(im.width-w)/2,(im.height-h)/2,w,h,...r);im.width=0;
         if(bw){const g=x.getImageData(...r),q=g.data;for(let i=0;i<q.length;i+=4)q[i]=q[i+1]=q[i+2]=q[i]*.3+q[i+1]*.59+q[i+2]*.11;x.putImageData(g,r[0],r[1])}
         x.fillStyle='#555';x.font=Math.round(1.8*m)+'px Arial';x.textBaseline='bottom';
         x.textAlign='left';x.fillText('SHUTTER DRAG',r[0],(Y+kh-.8)*m);x.textAlign='right';x.fillText(String(p+k+1).padStart(2,'0'),r[0]+r[2],(Y+kh-.8)*m);
@@ -360,7 +380,7 @@ async function makePDF(){
       const b=await new Promise(r=>c.toBlob(r,'image/jpeg',.93));if(!b)throw new Error('sayfa');pages.push(b);
     }
     pdf=new File([buildPDF(pages,c.width,c.height)],'a4-'+(tall?'dikey':'yatay')+'-'+Date.now()+'.pdf',{type:'application/pdf'});
-    $('#out').hidden=false;$('#sh').hidden=!(navigator.canShare&&navigator.canShare({files:[pdf]}));toast('PDF hazır: '+pages.length+' sayfa');
+    $('#make').textContent='PDF’yi kaydet';toast('PDF hazır: '+pages.length+' sayfa');
   }catch(e){console.warn(e);toast('PDF oluşturulamadı. Daha az fotoğraf seçip tekrar dene.')}
   btn.disabled=false;
 }
@@ -379,13 +399,14 @@ function buildPDF(imgs,w,h){
   add('xref\n0 '+n+'\n0000000000 65535 f \n'+off.slice(1).map(o=>String(o).padStart(10,'0')+' 00000 n \n').join('')+'trailer\n<</Size '+n+'/Root 1 0 R>>\nstartxref\n'+x+'\n%%EOF');
   return new Blob(parts,{type:'application/pdf'});
 }
-$('#toCards').onclick=makePDF;$('#bw').onchange=$('#cut').onchange=()=>$('#out').hidden=true;
-$('#dl').onclick=()=>{const a=document.createElement('a'),u=URL.createObjectURL(pdf);a.href=u;a.download=pdf.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)};
-$('#sh').onclick=()=>navigator.share({files:[pdf]}).catch(()=>{});
-$('#toZine').onclick=()=>{makeZine();$('#dlg').close()};
+const reset=()=>{pdf=null;$('#make').textContent='PDF oluştur'};
+$('#toCards').onclick=()=>{reset();$('#ptitle').textContent=selectedIds.size+' fotoğraf, '+Math.ceil(selectedIds.size/per())+' A4 sayfa';$('#psheet').showModal()};
+$('#bw').onchange=$('#cut').onchange=reset;
+$('#make').onclick=()=>pdf?give(pdf):makePDF();
+$('#pclose').onclick=()=>$('#psheet').close();
+$('#toZine').onclick=()=>{makeZine();$('#psheet').close()};
 const menu=on=>{$('#panel').hidden=!on;$('#cfg').setAttribute('aria-expanded',String(on))};
 $('#cfg').onclick=()=>menu($('#panel').hidden);$('#shut').onclick=()=>menu(false);
-$('#zine').onclick=()=>{menu(false);gv=S.orient;openGallery()};
 
 /* Basılı tut: yukarı/aşağı ayar seç, sağa/sola değer değiştir */
 let G=null,sel=0;
@@ -424,13 +445,13 @@ document.querySelectorAll('[data-o]').forEach(b=>b.onclick=()=>setOrient(b.datas
 const mq=matchMedia('(orientation:portrait)');
 function hint(){const t=S.orient==='portrait';$('#rt').textContent=t?'Telefonu dik tut':'Telefonu yan çevir';$('#rot').hidden=!(S.mode==='live'&&matchMedia('(pointer:coarse)').matches&&mq.matches!==t)}
 if(mq.addEventListener)mq.addEventListener('change',hint);else mq.addListener(hint);
-$('#fs').onclick=async()=>{try{await document.documentElement.requestFullscreen();await screen.orientation.lock(S.orient)}catch(e){}};
+$('#rot').onclick=async()=>{try{await document.documentElement.requestFullscreen();await screen.orientation.lock(S.orient)}catch(e){}};
 
-$('#all').onclick=()=>pick(true);$('#none').onclick=()=>pick(false);
+$('#all').onclick=()=>pick(selectedIds.size<mine().length);
 $('#res').value=S.res;$('#res').onchange=e=>{S.res=+e.target.value;sv();if(S.mode==='edit'&&srcBM)fit();else start()};
 /* Arka plandan dönünce kamera akışı kopmuşsa yeniden aç */
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S.mode==='live'&&(!stream||vid.paused||stream.getTracks().some(t=>t.readyState==='ended')))start()});
-bank();noise();sync();setMode('live');setOrient(S.orient);loadAlbum();start();requestAnimationFrame(tick);
+bank();noise();sync();setMode('live');$('[data-t=stamp]').setAttribute('aria-pressed',String(S.stamp));setOrient(S.orient);loadAlbum();start();requestAnimationFrame(tick);
 </script>
 </body>
 </html>

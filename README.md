@@ -1,20 +1,11 @@
-# Shutter Drag + A4 Foto Kartı
+# Shutter Drag
 
-Tek dosyalı HTML kamera uygulaması. Fotoğraflar **yatay (4:3)** çekilir; canlı kadraj, albüm ve A4 baskı düzeni yatay fotoğraflara göre çalışır. Çekimler IndexedDB üzerinde aynı cihazdaki albümde saklanır.
+Tek dosyalı HTML kamera uygulaması (`index.html`, HTTPS gerekir).
 
-## Kullanım
-1. `index.html` dosyasını HTTPS üzerinden açın.
-2. Alttan `Dikey` (3:4) veya `Yatay` (4:3) seçin.
-3. Ayar için görüntüye basılı tutun: yukarı/aşağı ayar seçer, sağa/sola değeri değiştirir.
-4. Diğer özellikler `Menü` içindedir.
-5. Albümde yönü seçip `A4 PDF oluştur`, ardından `PDF indir` veya `Paylaş`. Dikey: sayfada 9 kart; yatay: 8 kart. Yazdırırken %100 ölçek kullanın.
+- **Yön:** `DİKEY` (3:4) veya `YATAY` (4:3).
+- **Ayar:** görüntüye basılı tut; yukarı/aşağı ayar seçer, sağa/sola değiştirir.
+- **Tarih damgası:** takvim düğmesi açar/kapatır. Bugünün tarihi basılır; cihazdan açılan fotoğrafta varsa çekim tarihi (EXIF). Albümde sonradan kaldırılabilir. Eski sürümde çekilenlerde damga fotoğrafa gömülüdür.
+- **Albüm:** küçük resme dokun. `Seç` ile A4 PDF veya toplu silme.
+- **A4 PDF:** sayfada dikey 9, yatay 8 kart. Yazdırırken %100 ölçek.
 
-Fotoğraflar sunucuya yüklenmez; aynı tarayıcı/cihazdaki IndexedDB alanında kalır. Tarayıcı verileri temizlenirse albüm de silinebilir. Önce normal kâğıtta deneme çıktısı alıp kesme yönünü kontrol edin.
-
-## Kalite güncellemesi
-- **Çözünürlük**: Ayarlar → Çözünürlük (640 / 960 / 1280 / 1600). Seçim hatırlanır; yüksek değerler daha ağırdır, telefon takılırsa 960'a dön. Galeriden açılan fotoğraflar da seçilen çözünürlükte işlenir.
-- **Ton**: renk tonlama artık karışım modlarıyla yapılır; iOS Safari dahil her tarayıcıda aynı görünür.
-- **Lens**: `Vinyet` ve `Parlama` (parlak alanlarda hafif ışıma) ayarları eklendi. CCD grain hazır 5 dokudan seçilir; tekrar eden desen görünmez.
-- **Albüm**: `Tümü` / `Hiçbiri`, seçili sayısı ve A4 sayfa sayısı, her fotoğraf için `Kaydet` (paylaşım menüsü veya indirme). Uyarılar artık bildirim olarak çıkar.
-- **Depolama**: IndexedDB yazamazsa fotoğraf o oturumda bellekte kalır ve yine yazdırılabilir; tarayıcıdan kalıcı depolama istenir.
-- **Kamera**: uygulama arka plandan dönünce akış koptuysa kamera otomatik yeniden açılır.
+Fotoğraflar sunucuya yüklenmez, tarayıcıda (IndexedDB) saklanır. iPhone'da ana ekrana eklenen sürümün albümü Safari'den ayrıdır.
