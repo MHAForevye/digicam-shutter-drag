@@ -59,6 +59,9 @@ figure input{accent-color:var(--amber)}
 .rot{position:absolute;left:10px;right:10px;top:10px;z-index:2;display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 12px;background:rgba(29,28,20,.94);border:1px solid var(--amber);border-radius:10px;font-size:13px}
 @media (orientation:landscape) and (max-height:560px){body{grid-template-columns:minmax(0,1fr) 260px;grid-template-rows:auto minmax(0,1fr)}header{grid-column:1/-1;padding:4px 14px}.ctl{overflow:auto;padding:4px 10px 8px;align-content:start}.dock{max-width:none}.shutter{width:64px;height:64px}.panel{max-height:calc(100% - 20px);overflow:auto}}
 @media print{body{display:block;height:auto;overflow:visible;padding:0;background:#fff;color:#000}}
+.toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 96px);transform:translateX(-50%);z-index:99;max-width:88vw;padding:10px 16px;background:var(--panel);color:var(--ink);border:1px solid var(--amber);border-radius:10px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s}.toast.on{opacity:1}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:10px;font-size:13px;color:var(--mute)}
+.acts{display:flex;gap:6px;flex-wrap:wrap}
 </style>
 </head>
 <body data-mode="live">
@@ -78,9 +81,12 @@ figure input{accent-color:var(--amber)}
     <label class="sl"><span>Titreme</span><input type="range" data-k="off" min="0" max="16" step="1"><output></output></label>
     <label class="sl"><span>Solukluk</span><input type="range" data-k="tint" min="0.2" max="0.6" step="0.01"><output></output></label>
     <label class="sl"><span>Kumlanma</span><input type="range" data-k="grain" min="0" max="40" step="1"><output></output></label>
+    <label class="sl"><span>Vinyet</span><input type="range" data-k="vig" min="0" max="0.8" step="0.05"><output></output></label>
+    <label class="sl"><span>Parlama</span><input type="range" data-k="bloom" min="0" max="0.6" step="0.05"><output></output></label>
     <label class="sl edit-only"><span>Kayma açısı</span><input type="range" data-k="angle" min="0" max="180" step="1"><output></output></label>
     <label class="sl"><span>Damga yılı</span>
       <select id="year"><option value="2004">2004</option><option value="2005">2005</option><option value="2006" selected>2006</option><option value="2007">2007</option><option value="2008">2008</option><option value="real">Bugünün yılı</option></select><span></span></label>
+    <label class="sl"><span>Çözünürlük</span><select id="res"><option value="640">Hızlı 640</option><option value="960">Dengeli 960</option><option value="1280">Yüksek 1280</option><option value="1600">Maks. 1600</option></select><span></span></label>
   </section>
 </main>
 
@@ -106,18 +112,35 @@ figure input{accent-color:var(--amber)}
   </div>
 </div>
 
-<dialog id="dlg"><div id="list"></div><div class="row"><button class="btn" id="toCards">A4 foto kartı hazırla</button><button class="btn" id="toZine">Mini zine (4×4)</button><button class="btn" id="close">Kapat</button></div></dialog>
+<dialog id="dlg"><div class="bar"><span id="sel"></span><span class="row"><button class="btn" id="all">Tümü</button><button class="btn" id="none">Hiçbiri</button></span></div><div id="list"></div><div class="row"><button class="btn" id="toCards">A4 foto kartı hazırla</button><button class="btn" id="toZine">Mini zine (4×4)</button><button class="btn" id="close">Kapat</button></div></dialog>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 <input type="file" id="file" accept="image/*" hidden>
 
 <script>
 const $=s=>document.querySelector(s),mk=(w=1,h=1)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
-const S={drag:.76,off:4,tint:.35,grain:18,angle:17,year:'2006',adapt:true,flash:false,stamp:true,facing:'environment',mode:'live'};
+const S={drag:.76,off:4,tint:.35,grain:18,angle:17,year:'2006',adapt:true,flash:false,stamp:true,facing:'environment',mode:'live',vig:.3,bloom:.2,res:960};
+try{const z=JSON.parse(localStorage.getItem('sd-lens')||'{}');['res','vig','bloom'].forEach(k=>{if(typeof z[k]==='number')S[k]=z[k]})}catch(e){}
+const sv=()=>{try{localStorage.setItem('sd-lens',JSON.stringify({res:S.res,vig:S.vig,bloom:S.bloom}))}catch(e){}};
 const PRE={light:{drag:.76,off:4,tint:.35,grain:18},heavy:{drag:.89,off:11,tint:.45,grain:26}};
 const vid=$('#vid'),disp=$('#disp'),d=disp.getContext('2d');
 const acc=mk(),prev=mk(),base=mk(),snap=mk(),srcC=mk(),grC=mk(128,128),sm=mk(),mc=mk();
 const ax=acc.getContext('2d'),px=prev.getContext('2d'),bx=base.getContext('2d'),nx=snap.getContext('2d'),srcx=srcC.getContext('2d'),gx=grC.getContext('2d'),sx=sm.getContext('2d',{willReadFrequently:true}),mcx=mc.getContext('2d');
 let W=0,H=0,SW=48,SH=64,mask,pl,mimg,stream=null,vw=0,vh=0,lt=0,fr=0,freeze=false,dirty=false,AR=4/3,cx=0,cy=0,cw=1,ch=1;
 const shots=[];
+const vgc=mk(),blc=mk(),blx=blc.getContext('2d'),GR=[];let gp=null,srcBM=null,tt=0;
+/* CCD grain: 5 adet 256×256 doku bir kez üretilir, her karede biri seçilir (tekrar eden desen yok, kare başı üretim maliyeti yok) */
+function bank(){for(let n=0;n<5;n++){const c=mk(256,256),x=c.getContext('2d'),id=x.createImageData(256,256),p=id.data;for(let i=0;i<p.length;i+=4){const v=128+(Math.random()-.5)*240;p[i]=v+(Math.random()-.5)*60;p[i+1]=v+(Math.random()-.5)*60;p[i+2]=v+(Math.random()-.5)*60;p[i+3]=255}x.putImageData(id,0,0);GR.push(d.createPattern(c,'repeat'))}}
+function toast(t){const e=$('#toast'),h=$('#dlg').open?$('#dlg'):document.body;if(e.parentNode!==h)h.append(e);e.textContent=t;e.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('on'),2600)}
+function fit(){crop(srcBM.width,srcBM.height);setSize(cw,ch);srcx.drawImage(srcBM,cx,cy,cw,ch,0,0,W,H);dirty=true}
+function info(){const n=selectedIds.size;$('#sel').textContent=n+' seçili · '+Math.ceil(n/8)+' A4 sayfa'}
+function pick(on){selectedIds=new Set(on?shots.map(s=>s.id):[]);document.querySelectorAll('#list input').forEach(c=>c.checked=on);info()}
+async function exportPhoto(s){
+  const file=new File([s.b],s.n,{type:'image/jpeg'});
+  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file]});return}}catch(e){if(e.name==='AbortError')return}
+  const a=document.createElement('a');a.href=s.u;a.download=s.n;document.body.append(a);a.click();a.remove();toast('Fotoğraf indirildi');
+}
+/* Siyah-beyaz baskı: CSS filter yerine tam çözünürlükte piksel dönüşümü (baskıda bulanıklaşmaz, tüm tarayıcılarda aynı) */
+function grayDoc(doc,on){doc.querySelectorAll('.card img').forEach(i=>{if(!i.o)i.o=i.src;if(!on){i.src=i.o;return}if(!i.naturalWidth)return;const c=doc.createElement('canvas');c.width=i.naturalWidth;c.height=i.naturalHeight;const x=c.getContext('2d');x.drawImage(i,0,0);const m=x.getImageData(0,0,c.width,c.height),p=m.data;for(let k=0;k<p.length;k+=4)p[k]=p[k+1]=p[k+2]=p[k]*.3+p[k+1]*.59+p[k+2]*.11;x.putImageData(m,0,0);i.src=c.toDataURL('image/jpeg',.95)})}
 const DB_NAME='shutter-drag-album', DB_STORE='photos';
 let selectedIds=new Set();
 function openAlbumDB(){return new Promise((resolve,reject)=>{const req=indexedDB.open(DB_NAME,1);req.onupgradeneeded=()=>req.result.createObjectStore(DB_STORE,{keyPath:'id'});req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)})}
@@ -129,10 +152,13 @@ function refreshThumb(){if(shots[0]){$('#th').src=shots[0].u;$('#th').hidden=fal
 
 /* Tuval boyutu: uzun kenar en fazla 960 px (720p–960p aralığı) */
 function setSize(w,h){
-  const s=Math.min(1,960/Math.max(w,h));W=Math.round(w*s);H=Math.round(h*s);
+  const s=Math.min(1,S.res/Math.max(w,h));W=Math.round(w*s);H=Math.round(h*s);
   for(const c of[acc,prev,base,snap,srcC,disp]){c.width=W;c.height=H}
   SW=48;SH=Math.max(8,Math.round(48*H/W));sm.width=mc.width=SW;sm.height=mc.height=SH;
   mask=new Float32Array(SW*SH);pl=new Float32Array(SW*SH);mimg=mcx.createImageData(SW,SH);label();
+  vgc.width=W;vgc.height=H;{const v=vgc.getContext('2d'),g=v.createRadialGradient(W/2,H/2,Math.min(W,H)*.35,W/2,H/2,Math.hypot(W,H)*.52);g.addColorStop(0,'#fff');g.addColorStop(1,'#46423a');v.fillStyle=g;v.fillRect(0,0,W,H)}
+  blc.width=Math.max(8,W>>3);blc.height=Math.max(8,H>>3);blx.imageSmoothingQuality='high';
+  for(const c of[ax,bx,srcx,sx])c.imageSmoothingQuality='high';
 }
 function label(){$('#state').textContent=(S.mode==='live'?'Canlı':'Fotoğraf')+(W?' '+W+'×'+H:'')}
 /* Yatay 4:3 kadraj: kaynağın ortasından en büyük 4:3 alan alınır */
@@ -179,26 +205,29 @@ function edit(){
 }
 
 /* CCD grain: 128×128 bellek içi canvas, tek işlemde döşenir */
-function noise(){
-  const id=gx.createImageData(128,128),p=id.data,g=S.grain*3;
-  for(let i=0;i<p.length;i+=4){
-    const v=128+(Math.random()-.5)*g*2;
-    p[i]=v+(Math.random()-.5)*g*.5;p[i+1]=v+(Math.random()-.5)*g*.5;p[i+2]=v+(Math.random()-.5)*g*.5;p[i+3]=255;
-  }
-  gx.putImageData(id,0,0);
-}
+function noise(){gp=GR[Math.random()*GR.length|0]}
 
 /* Renk tonlama: filtre + gölge kaldırma (screen) + sıcak/yeşilimsi denge (multiply) + grain (overlay) */
 function render(src){
   const f=Math.min(1,Math.max(0,(S.tint-.2)/.35));
   d.globalCompositeOperation='source-over';d.globalAlpha=1;
-  if('filter' in d)d.filter='contrast('+(92-14*f)+'%) brightness('+(96-4*f)+'%) saturate('+(92-10*f)+'%)';
-  d.drawImage(src,0,0,W,H);d.filter='none';
+  
+  d.drawImage(src,0,0,W,H);
+  const cc=(92-14*f)/100,bb=Math.round(2.55*(96-4*f)),ss=(92-10*f)/100;
+  d.globalAlpha=1-cc;d.fillStyle='#808080';d.fillRect(0,0,W,H);
+  d.globalAlpha=1;d.globalCompositeOperation='multiply';d.fillStyle='rgb('+bb+','+bb+','+bb+')';d.fillRect(0,0,W,H);
+  d.globalCompositeOperation='saturation';d.globalAlpha=1-ss;d.fillStyle='#808080';d.fillRect(0,0,W,H);d.globalAlpha=1;
+  if(S.bloom>0){
+    blx.globalCompositeOperation='copy';blx.drawImage(disp,0,0,blc.width,blc.height);
+    blx.globalCompositeOperation='multiply';blx.drawImage(blc,0,0);blx.drawImage(blc,0,0);
+    d.globalCompositeOperation='screen';d.globalAlpha=S.bloom;d.drawImage(blc,0,0,W,H);d.globalAlpha=1;
+  }
   d.globalCompositeOperation='screen';d.fillStyle='rgba(38,36,28,'+(.5+S.tint*.6)+')';d.fillRect(0,0,W,H);
   d.globalCompositeOperation='multiply';d.fillStyle='rgba(232,236,222,'+(.35+S.tint*.4)+')';d.fillRect(0,0,W,H);
-  if(S.grain>0){
-    d.globalCompositeOperation='overlay';d.globalAlpha=.9;d.fillStyle=d.createPattern(grC,'repeat');
-    d.save();d.translate(Math.random()*128,Math.random()*128);d.fillRect(-128,-128,W+256,H+256);d.restore();
+  if(S.vig>0){d.globalCompositeOperation='multiply';d.globalAlpha=S.vig;d.drawImage(vgc,0,0);d.globalAlpha=1}
+  if(S.grain>0&&gp){
+    d.globalCompositeOperation='overlay';d.globalAlpha=.9*Math.min(1,S.grain/40);d.fillStyle=gp;
+    d.save();d.translate(Math.random()*256|0,Math.random()*256|0);d.fillRect(-256,-256,W+512,H+512);d.restore();
   }
   d.globalCompositeOperation='source-over';d.globalAlpha=1;
 }
@@ -235,9 +264,9 @@ async function shoot(){
     const fl=$('#flash');fl.classList.remove('go');void fl.offsetWidth;fl.classList.add('go');
   }else freeze=true;
   disp.toBlob(async b=>{
-    if(b){const n='shutter-drag-'+Date.now()+'.jpg',u=URL.createObjectURL(b),id=await savePhoto(b,n);shots.unshift({id,b,u,n});refreshThumb()}
+    if(b){const n='shutter-drag-'+Date.now()+'.jpg',u=URL.createObjectURL(b),id=(await savePhoto(b,n))||'t-'+Date.now();shots.unshift({id,b,u,n});refreshThumb();toast(id[0]==='p'?'Albüme kaydedildi':'Albüm kalıcı değil; bu oturumda kalır');if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}
     freeze=false;dirty=S.mode==='edit';btn.disabled=false;
-  },'image/jpeg',.92);
+  },'image/jpeg',.95);
 }
 
 /* Kamera */
@@ -249,7 +278,7 @@ async function start(){
     return msg('Kamera bu adreste kullanılamıyor. Uygulamayı HTTPS bağlantısıyla (GitHub Pages) aç; file:// ile kamera çalışmaz.');
   }
   try{
-    stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:S.facing,width:{ideal:1280},height:{ideal:960},aspectRatio:{ideal:4/3}}});
+    stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:S.facing,width:{ideal:S.res>960?1920:1280},height:{ideal:S.res>960?1440:960},aspectRatio:{ideal:4/3}}});
     vid.srcObject=stream;await vid.play();vw=0;msg(null);
   }catch(e){
     msg(e.name==='NotAllowedError'?'Kamera izni verilmedi. Tarayıcı ayarlarından kamera iznini aç ve tekrar dene.':'Kamera açılamadı. Başka bir uygulama kullanıyor olabilir; kapatıp tekrar dene.');
@@ -260,17 +289,17 @@ async function loadImage(f){
   if(!f)return;
   try{
     const bm=await createImageBitmap(f,{imageOrientation:'from-image'});
-    stopCam();setMode('edit');crop(bm.width,bm.height);setSize(cw,ch);srcx.drawImage(bm,cx,cy,cw,ch,0,0,W,H);if(bm.close)bm.close();
+    stopCam();setMode('edit');if(srcBM&&srcBM.close)srcBM.close();srcBM=bm;fit();
     msg(null);dirty=true;
   }catch(e){msg('Bu fotoğraf açılamadı. JPEG veya PNG dene.')}
 }
 
 /* Arayüz bağlantıları */
-const fmt=(k,v)=>k==='drag'||k==='tint'?(+v).toFixed(2):k==='off'?v+' px':k==='angle'?v+'°':v;
+const fmt=(k,v)=>k==='drag'||k==='tint'||k==='vig'||k==='bloom'?(+v).toFixed(2):k==='off'?v+' px':k==='angle'?v+'°':v;
 const sliders=document.querySelectorAll('[data-k]');
 function sync(){sliders.forEach(i=>{i.value=S[i.dataset.k];i.nextElementSibling.value=fmt(i.dataset.k,S[i.dataset.k])})}
 function mark(p){document.querySelectorAll('[data-p]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.p===p)))}
-sliders.forEach(i=>i.oninput=()=>{S[i.dataset.k]=+i.value;i.nextElementSibling.value=fmt(i.dataset.k,i.value);mark(null);dirty=true});
+sliders.forEach(i=>i.oninput=()=>{S[i.dataset.k]=+i.value;i.nextElementSibling.value=fmt(i.dataset.k,i.value);mark(null);dirty=true;sv()});
 document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{Object.assign(S,PRE[b.dataset.p]);sync();mark(b.dataset.p);dirty=true});
 document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{const k=b.dataset.t;S[k]=!S[k];b.setAttribute('aria-pressed',String(S[k]));dirty=true});
 $('#year').onchange=e=>{S.year=e.target.value;dirty=true};
@@ -288,22 +317,22 @@ function openGallery(){
   shots.forEach(s=>{
     const f=document.createElement('figure'),im=new Image(),lab=document.createElement('label'),cb=document.createElement('input'),name=document.createElement('span');
     im.src=s.u;im.alt='Albüm fotoğrafı';cb.type='checkbox';cb.checked=!!s.id;cb.disabled=!s.id;
-    cb.onchange=()=>{if(cb.checked)selectedIds.add(s.id);else selectedIds.delete(s.id)};
+    cb.onchange=()=>{if(cb.checked)selectedIds.add(s.id);else selectedIds.delete(s.id);info()};
     name.textContent=s.n;lab.append(cb,name);
     const del=document.createElement('button');del.className='btn del';del.textContent='Sil';del.disabled=!s.id;
-    del.onclick=async()=>{if(!confirm('Bu fotoğraf albümden silinsin mi?'))return;if(await deletePhoto(s.id)){const i=shots.indexOf(s);if(i>-1)shots.splice(i,1);URL.revokeObjectURL(s.u);selectedIds.delete(s.id);f.remove();refreshThumb()}};
-    f.append(im,lab,del);l.append(f);
+    del.onclick=async()=>{if(!confirm('Bu fotoğraf albümden silinsin mi?'))return;if(await deletePhoto(s.id)){const i=shots.indexOf(s);if(i>-1)shots.splice(i,1);URL.revokeObjectURL(s.u);selectedIds.delete(s.id);f.remove();refreshThumb();info()}};
+    const ex=document.createElement('button'),ac=document.createElement('div');ex.className='btn del';ex.textContent='Kaydet';ex.onclick=()=>exportPhoto(s);ac.className='acts';ac.append(del,ex);f.append(im,lab,ac);l.append(f);
   });
-  $('#dlg').showModal();
+  info();$('#dlg').showModal();
 }
 $('#gal').onclick=openGallery;
 function makeZine(){
   const chosen=shots.filter(s=>selectedIds.has(s.id)).slice(0,16);
-  if(!chosen.length){alert('Önce albümden en az bir fotoğraf seç.');return}
+  if(!chosen.length){toast('Önce albümden en az bir fotoğraf seç.');return}
   const cells=[8,7,6,5,9,10,3,4,12,11,2,1,13,14,16,15];
   const imgs=chosen.map(s=>s.u);
   const pages=cells.map((num,i)=>{const cover=(num===1||num===16),src=imgs[num-1];return `<section class="page ${((i<4)||(i>=8&&i<12))?'upside':''}">${src?`<img src="${src}" alt="">`:''}<span class="pnum">${cover?(num===1?'ÖN KAPAK':'ARKA KAPAK'):num}</span></section>`}).join('');
-  const w=window.open('','_blank');if(!w){alert('Yazdırma sayfası açılamadı. Tarayıcıda açılır pencere izni ver.');return}
+  const w=window.open('','_blank');if(!w){toast('Yazdırma sayfası açılamadı. Tarayıcıda açılır pencere izni ver.');return}
   w.document.open();w.document.write(`<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>A4 Photo Zine</title><style>
   *{box-sizing:border-box}html,body{margin:0;background:#e9e9e9;font:12px Arial,sans-serif;color:#111}.toolbar{padding:12px;text-align:center;background:#222;color:#fff;position:sticky;top:0;z-index:2}.toolbar button{padding:10px 16px;border:0;border-radius:7px;font-weight:bold}.toolbar p{margin:8px 0 0;font-size:12px}.sheet{width:210mm;height:297mm;margin:12px auto;background:white;padding:5mm;display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(4,1fr);position:relative;break-after:page}.page{position:relative;border:1px dashed #aaa;display:flex;align-items:center;justify-content:center;overflow:hidden}.page img{position:absolute;left:50%;top:50%;width:61mm;height:45.75mm;object-fit:cover;filter:grayscale(1);background:#fff;transform:translate(-50%,-50%) rotate(90deg)}.page.upside img{transform:translate(-50%,-50%) rotate(270deg)}.page.upside .pnum{transform:rotate(180deg)}.pnum{position:absolute;bottom:2mm;right:2mm;background:#fffC;padding:1mm 1.5mm;font-size:8pt}.page:before,.page:after{content:"";position:absolute;width:4mm;height:4mm;border-color:#111;border-style:solid;z-index:1}.page:before{top:0;left:0;border-width:1px 0 0 1px}.page:after{right:0;bottom:0;border-width:0 1px 1px 0}.guides{position:absolute;inset:5mm;pointer-events:none;border:1px solid #7c8790}.guide-note{position:absolute;bottom:1mm;left:5mm;right:5mm;text-align:center;font-size:7pt;color:#555}.fold-v{position:absolute;left:50%;top:5mm;bottom:5mm;border-left:1px dotted #555}.fold-h{position:absolute;top:50%;left:5mm;right:5mm;border-top:1px dotted #555}
   @page{size:A4 portrait;margin:0}@media print{html,body{background:#fff}.toolbar{display:none}.sheet{margin:0;box-shadow:none}.page{border-color:#aaa}}
@@ -312,10 +341,10 @@ function makeZine(){
 /* A4 foto kartı: yatay 4:3 fotoğraflar, A4 dikey sayfada 2×4 = 8 kart (95×70 mm); 8'den fazlası yeni sayfaya geçer */
 function makeCards(){
   const chosen=shots.filter(s=>selectedIds.has(s.id));
-  if(!chosen.length){alert('Önce albümden en az bir fotoğraf seç.');return}
+  if(!chosen.length){toast('Önce albümden en az bir fotoğraf seç.');return}
   const sheets=[];for(let i=0;i<chosen.length;i+=8)sheets.push(chosen.slice(i,i+8));
   const body=sheets.map((g,si)=>'<section class="sheet">'+Array.from({length:8},(_,k)=>{const s=g[k];return s?`<figure class="card"><img src="${s.u}" alt=""><figcaption><span>SHUTTER DRAG</span><span>${String(si*8+k+1).padStart(2,'0')}</span></figcaption></figure>`:'<div class="card empty"></div>'}).join('')+'<p class="note">Kesim: kesikli çizgiler · A4 dikey · %100 ölçek · Sayfaya sığdır kapalı</p></section>').join('');
-  const w=window.open('','_blank');if(!w){alert('Yazdırma sayfası açılamadı. Tarayıcıda açılır pencere izni ver.');return}
+  const w=window.open('','_blank');if(!w){toast('Yazdırma sayfası açılamadı. Tarayıcıda açılır pencere izni ver.');return}
   w.document.open();w.document.write(`<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>A4 Foto Kartı</title><style>
 *{box-sizing:border-box}html,body{margin:0;background:#e9e9e9;font:12px Arial,sans-serif;color:#111}
 .toolbar{padding:12px;text-align:center;background:#222;color:#fff;position:sticky;top:0;z-index:2}.toolbar button{padding:10px 16px;border:0;border-radius:7px;font-weight:bold}.toolbar label{margin:0 10px;font-size:12px}.toolbar p{margin:8px 0 0;font-size:12px}
@@ -324,11 +353,11 @@ function makeCards(){
 .card img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover}
 .card figcaption{position:absolute;left:4.5mm;right:4.5mm;bottom:.7mm;display:flex;justify-content:space-between;font-size:5pt;letter-spacing:.08em;color:#555}
 .card:not(.empty):before{content:"";position:absolute;inset:0;border:.2mm dashed #888;pointer-events:none}
-.nocut .card:before{display:none}.bw img{filter:grayscale(1)}
+.nocut .card:before{display:none}
 .note{position:absolute;left:10mm;right:10mm;bottom:2.5mm;margin:0;text-align:center;font-size:6.5pt;color:#777}
 @page{size:A4 portrait;margin:0}@media print{html,body{background:#fff}.toolbar{display:none}.sheet{margin:0}.sheet:last-of-type{break-after:auto}}
-</style></head><body><div class="toolbar"><button onclick="window.print()">A4 YAZDIR / PDF KAYDET</button><label><input type="checkbox" onchange="document.body.classList.toggle('bw',this.checked)"> Siyah-beyaz</label><label><input type="checkbox" checked onchange="document.body.classList.toggle('nocut',!this.checked)"> Kesim çizgileri</label><p>Sayfa başına 8 yatay kart · A4 dikey · %100 ölçek · Önce deneme çıktısı al</p></div>${body}</body></html>`);
-  w.document.close();
+</style></head><body><div class="toolbar"><button onclick="window.print()">A4 YAZDIR / PDF KAYDET</button><label><input type="checkbox" onchange="bw(this.checked)"> Siyah-beyaz</label><label><input type="checkbox" checked onchange="document.body.classList.toggle('nocut',!this.checked)"> Kesim çizgileri</label><p>Sayfa başına 8 yatay kart · A4 dikey · %100 ölçek · Önce deneme çıktısı al</p></div>${body}</body></html>`);
+  w.document.close();w.bw=on=>grayDoc(w.document,on);
 }
 $('#toCards').onclick=()=>{makeCards();$('#dlg').close()};
 $('#toZine').onclick=()=>{makeZine();$('#dlg').close()};$('#zine').onclick=()=>{openGallery();};
@@ -339,7 +368,11 @@ function hint(){$('#rot').hidden=!(S.mode==='live'&&mq.matches)}
 if(mq.addEventListener)mq.addEventListener('change',hint);else mq.addListener(hint);
 $('#fs').onclick=async()=>{try{await document.documentElement.requestFullscreen();await screen.orientation.lock('landscape')}catch(e){}};
 
-sync();setMode('live');loadAlbum();start();requestAnimationFrame(tick);
+$('#all').onclick=()=>pick(true);$('#none').onclick=()=>pick(false);
+$('#res').value=S.res;$('#res').onchange=e=>{S.res=+e.target.value;sv();if(S.mode==='edit'&&srcBM)fit();else start()};
+/* Arka plandan dönünce kamera akışı kopmuşsa yeniden aç */
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S.mode==='live'&&(!stream||vid.paused||stream.getTracks().some(t=>t.readyState==='ended')))start()});
+bank();noise();sync();setMode('live');loadAlbum();start();requestAnimationFrame(tick);
 </script>
 </body>
 </html>
