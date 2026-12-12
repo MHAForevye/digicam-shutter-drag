@@ -1,0 +1,17 @@
+SHUTTER DRAG — FLASH DRAG YAMASI
+
+Kurulum:
+1) Mevcut projenin yedeğini al.
+2) ZIP içindeki index.html dosyasını GitHub Pages projenin ana dizinindeki index.html ile değiştir.
+3) GitHub'a commit/push et ve siteyi yenile. Telefonda eski sürüm önbellekten gelirse site verisini/önbelleği temizleyip tekrar aç.
+
+Neler değişti:
+- Eski motor tüm görüntüyü kare kare kaydırıp titretiyordu. Yeni motor net canlı kareyi önde tutuyor.
+- Hareket izi yalnızca kareler arasında değişen alanlara uygulanıyor; sabit arka planın tamamı çiftlenmiyor.
+- İz yumuşak biçimde sönüyor; yönlü ve kontrollü bir poz izi oluşturuyor.
+- İlk kamera karesinde yanlışlıkla tüm görüntünün hareketli sayılması engellendi.
+- Albümden açılan tek fotoğrafa yapay, tüm kareyi bulandıran hareket efekti uygulanmıyor. Gerçek hareket izi canlı çekim sırasında oluşur.
+- Ayarlar daha anlaşılır adlandırıldı: Doğal flaş izi / Yoğun gece izi, İz kalıcılığı, İz mesafesi.
+
+Önemli:
+Bu yama gerçek bir fiziksel uzun pozlama veya donanımsal flaş değildir; telefon kamerasının canlı görüntüsünden yazılımsal bir flaş-drag estetiği üretir. En iyi sonuç için hareket eden kişi/nesne ile nispeten sabit bir arka plan kullan. Kamera hareket ederse tüm sahne hareketli algılanabilir.

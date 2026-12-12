@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#000000">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="description" content="Y2K CCD digicam estetiğini gerçek zamanlı simüle eden Shutter Drag kamerası.">
+<meta name="description" content="Flaşlı uzun poz ve analog film estetiğine sahip Shutter Drag kamerası.">
 <title>Shutter Drag — Y2K digicam kamerası</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E📷%3C/text%3E%3C/svg%3E">
 <style>
@@ -200,6 +200,9 @@ dialog.fsheet::backdrop{background:rgba(0,0,0,.35)}
 @media (max-width:350px){.fhump{width:96px}.fctr{width:54px}.fpanel .fn{font-size:12.5px}}
 @media (prefers-reduced-motion:reduce){.flever,.ffocus.show{transition:none;animation-duration:.01s}}
 body.film-on{overflow:hidden}
+.fsn{margin:18px 16px;text-align:center;color:#8f8c84;font:600 13px -apple-system,system-ui,sans-serif}
+.fsimg{display:block;width:100%;max-height:52vh;object-fit:contain;border-radius:10px;margin:8px 0 12px;background:#0a0807}
+.fag .fa2 img{display:block;width:100%;height:100%;object-fit:cover;border-radius:6px}
 
 </style>
 </head>
@@ -228,18 +231,18 @@ body.film-on{overflow:hidden}
 </div>
 <section class="sheet panel" id="panel" hidden aria-label="Ayarlar">
 <button class="link end" id="shut">Bitti</button>
-<div class="seg"><button data-p="light" aria-pressed="true">Hafif kayma</button><button data-p="heavy" aria-pressed="false">Gece kayması</button></div>
+<div class="seg"><button data-p="light" aria-pressed="true">Doğal flaş izi</button><button data-p="heavy" aria-pressed="false">Yoğun gece izi</button></div>
 <div class="group">
-<label class="cell sl"><span>Kayma</span><input type="range" data-k="drag" min="0.4" max="0.93" step="0.01"><output></output></label>
-<label class="cell sl"><span>Titreme</span><input type="range" data-k="off" min="0" max="16" step="1"><output></output></label>
+<label class="cell sl"><span>İz kalıcılığı</span><input type="range" data-k="drag" min="0.4" max="0.93" step="0.01"><output></output></label>
+<label class="cell sl"><span>İz mesafesi</span><input type="range" data-k="off" min="0" max="16" step="1"><output></output></label>
 <label class="cell sl"><span>Solukluk</span><input type="range" data-k="tint" min="0.2" max="0.6" step="0.01"><output></output></label>
 <label class="cell sl"><span>Kumlanma</span><input type="range" data-k="grain" min="0" max="40" step="1"><output></output></label>
 <label class="cell sl"><span>Vinyet</span><input type="range" data-k="vig" min="0" max="0.8" step="0.05"><output></output></label>
 <label class="cell sl"><span>Parlama</span><input type="range" data-k="bloom" min="0" max="0.6" step="0.05"><output></output></label>
-<label class="cell sl edit-only"><span>Kayma açısı</span><input type="range" data-k="angle" min="0" max="180" step="1"><output></output></label>
+
 </div>
 <div class="group">
-<label class="cell live-only">Hareket uyarlamalı<input type="checkbox" role="switch" data-t="adapt" checked></label>
+<label class="cell live-only">İzi yalnızca hareketli alana uygula<input type="checkbox" role="switch" data-t="adapt" checked></label>
 <label class="cell">Çözünürlük<select id="res"><option value="640">Hızlı 640</option><option value="960">Dengeli 960</option><option value="1280">Yüksek 1280</option><option value="1600">Maks. 1600</option></select></label>
 <button class="cell link" data-open>Cihazdan fotoğraf aç</button>
 </div>
@@ -267,14 +270,14 @@ body.film-on{overflow:hidden}
 
 <script>
 const $=s=>document.querySelector(s),mk=(w=1,h=1)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
-const S={drag:.76,off:4,tint:.35,grain:18,angle:17,year:'2006',adapt:true,flash:false,stamp:true,facing:'environment',mode:'live',vig:.3,bloom:.2,res:1280,orient:'landscape'};
+const S={drag:.84,off:6,tint:.35,grain:18,angle:17,year:'2006',adapt:true,flash:true,stamp:true,facing:'environment',mode:'live',vig:.22,bloom:.16,res:1280,orient:'landscape'};
 try{const z=JSON.parse(localStorage.getItem('sd-lens')||'{}');['res','vig','bloom'].forEach(k=>{if(typeof z[k]==='number')S[k]=z[k]});if(z.orient==='portrait')S.orient=z.orient;if(z.stamp===false)S.stamp=false;if(!z.v&&S.res===960)S.res=1280}catch(e){}
 const sv=()=>{try{localStorage.setItem('sd-lens',JSON.stringify({res:S.res,vig:S.vig,bloom:S.bloom,orient:S.orient,stamp:S.stamp,v:3}))}catch(e){}};
-const PRE={light:{drag:.76,off:4,tint:.35,grain:18},heavy:{drag:.89,off:11,tint:.45,grain:26}};
+const PRE={light:{drag:.82,off:5,tint:.32,grain:16},heavy:{drag:.91,off:9,tint:.40,grain:23}};
 const vid=$('#vid'),disp=$('#disp'),d=disp.getContext('2d');
 const acc=mk(),prev=mk(),base=mk(),snap=mk(),srcC=mk(),grC=mk(128,128),sm=mk(),mc=mk();
 const ax=acc.getContext('2d'),px=prev.getContext('2d'),bx=base.getContext('2d'),nx=snap.getContext('2d'),srcx=srcC.getContext('2d'),gx=grC.getContext('2d'),sx=sm.getContext('2d',{willReadFrequently:true}),mcx=mc.getContext('2d');
-let W=0,H=0,SW=48,SH=64,mask,pl,mimg,stream=null,vw=0,vh=0,lt=0,fr=0,freeze=false,dirty=false,AR=S.orient==='portrait'?3/4:4/3,cx=0,cy=0,cw=1,ch=1;
+let W=0,H=0,SW=48,SH=64,mask,pl,mimg,motionReady=false,stream=null,vw=0,vh=0,lt=0,fr=0,freeze=false,dirty=false,AR=S.orient==='portrait'?3/4:4/3,cx=0,cy=0,cw=1,ch=1;
 const shots=[];
 const vgc=mk(),blc=mk(),blx=blc.getContext('2d'),GR=[];let gp=null,srcBM=null,tt=0;
 /* CCD grain: 5 adet 256×256 doku bir kez üretilir, her karede biri seçilir (tekrar eden desen yok, kare başı üretim maliyeti yok) */
@@ -303,7 +306,7 @@ function setSize(w,h){
   const s=Math.min(1,S.res/Math.max(w,h));W=Math.round(w*s);H=Math.round(h*s);
   for(const c of[acc,prev,base,snap,srcC,disp]){c.width=W;c.height=H}
   SW=48;SH=Math.max(8,Math.round(48*H/W));sm.width=mc.width=SW;sm.height=mc.height=SH;
-  mask=new Float32Array(SW*SH);pl=new Float32Array(SW*SH);mimg=mcx.createImageData(SW,SH);label();
+  mask=new Float32Array(SW*SH);pl=new Float32Array(SW*SH);motionReady=false;mimg=mcx.createImageData(SW,SH);label();
   vgc.width=W;vgc.height=H;{const v=vgc.getContext('2d'),g=v.createRadialGradient(W/2,H/2,Math.min(W,H)*.35,W/2,H/2,Math.hypot(W,H)*.52);g.addColorStop(0,'#fff');g.addColorStop(1,'#46423a');v.fillStyle=g;v.fillRect(0,0,W,H)}
   blc.width=Math.max(8,W>>3);blc.height=Math.max(8,H>>3);blx.imageSmoothingQuality='high';
   for(const c of[ax,bx,srcx,sx])c.imageSmoothingQuality='high';
@@ -320,36 +323,53 @@ function drawVid(c,w,h){
 function motion(){
   drawVid(sx,SW,SH);const p=sx.getImageData(0,0,SW,SH).data;
   for(let i=0;i<SW*SH;i++){
-    const l=p[i*4]*.3+p[i*4+1]*.59+p[i*4+2]*.11,m=Math.min(1,Math.max(0,(Math.abs(l-pl[i])-9)/26));
+    const l=p[i*4]*.3+p[i*4+1]*.59+p[i*4+2]*.11;
+    if(!motionReady){pl[i]=l;mask[i]=0;mimg.data[i*4+3]=0;continue;}
+    const m=Math.min(1,Math.max(0,(Math.abs(l-pl[i])-9)/26));
     pl[i]=l;mask[i]=Math.max(m,mask[i]*.9);mimg.data[i*4+3]=mask[i]*255;
   }
-  mcx.putImageData(mimg,0,0);
+  motionReady=true;mcx.putImageData(mimg,0,0);
 }
 
 /* I_t = α·Shift(I_{t-1}, Δx, Δy) + (1-α)·F_t  (α kare hızından bağımsız) */
+/* FLASH-DRAG: net güncel kare + yalnızca hareket eden alanlarda kısa, yönlü poz izi.
+   Eski sürüm tüm kareyi sürekli kaydırdığı için görüntünün tamamı titriyordu. */
 function step(t){
   const dt=Math.min(100,t-lt||16);lt=t;
-  px.globalCompositeOperation='source-over';px.clearRect(0,0,W,H);px.drawImage(acc,0,0);
-  drawVid(ax,W,H);
-  const o=S.off,dx=o*(.55+.45*Math.sin(t/260))+(Math.random()-.5)*o*.3,dy=.3*o*Math.sin(t/190+1);
-  ax.globalAlpha=Math.pow(S.drag,dt/33.3);ax.drawImage(prev,dx,dy);ax.globalAlpha=1;
-  bx.clearRect(0,0,W,H);
-  if(S.adapt){
-    motion();px.clearRect(0,0,W,H);px.drawImage(acc,0,0);
-    px.globalCompositeOperation='destination-in';px.drawImage(mc,0,0,W,H);px.globalCompositeOperation='source-over';
-    drawVid(bx,W,H);bx.drawImage(prev,0,0);
-  }else bx.drawImage(acc,0,0);
+  // Güncel kareyi ayrı tut: fotoğrafın ana görüntüsü daima net kalır.
+  srcx.clearRect(0,0,W,H);drawVid(srcx,W,H);
+  motion();
+
+  // Önceki pozları yavaşça soldur, sonra çok hafif bir hareket izi ekle.
+  const fade=Math.max(.035,(1-S.drag)*.55);
+  ax.globalCompositeOperation='destination-out';
+  ax.globalAlpha=fade*(dt/33.3);
+  ax.fillStyle='#000';ax.fillRect(0,0,W,H);
+  ax.globalAlpha=1;ax.globalCompositeOperation='source-over';
+  const a=S.angle*Math.PI/180,scale=W/960;
+  const dx=Math.cos(a)*S.off*scale,dy=Math.sin(a)*S.off*scale;
+  ax.globalAlpha=Math.min(.34,.16+(S.drag-.7)*.55);
+  ax.drawImage(prev,dx,dy);ax.globalAlpha=1;
+
+  // Hareket haritası sadece değişen bölgeleri bırakır; arka plan gereksiz yere çiftlenmez.
+  ax.globalCompositeOperation='destination-in';
+  ax.drawImage(mc,0,0,W,H);
+  ax.globalCompositeOperation='source-over';ax.globalAlpha=1;
+
+  // Net flaş/kare önde, iz arkada: referanstaki flaşlı uzun poz hissi.
+  bx.clearRect(0,0,W,H);bx.drawImage(srcC,0,0);
+  if(S.adapt){bx.globalAlpha=.78;bx.drawImage(acc,0,0);bx.globalAlpha=1;}
+  else {bx.globalAlpha=.18;bx.drawImage(acc,0,0);bx.globalAlpha=1;}
+
+  // Son kareyi sakla. İlk karede iz üretmemek için boş prev kullanılır.
+  px.clearRect(0,0,W,H);px.drawImage(srcC,0,0);
 }
 
-/* Galeri modu: sabit fotoğrafa yönlü hareket bulanıklığı */
+/* Tek fotoğrafta gerçek zamanlı hareket bilgisi yoktur. Bu nedenle albümden açılan
+   fotoğrafa tüm görüntüyü bulandıran sahte bir kayma eklemek yerine net bırakılır. */
 function edit(){
-  const a=S.angle*Math.PI/180,vx=Math.cos(a)*S.off,vy=Math.sin(a)*S.off;
-  ax.globalAlpha=1;ax.clearRect(0,0,W,H);ax.drawImage(srcC,0,0);
-  for(let i=0;i<26;i++){
-    px.clearRect(0,0,W,H);px.drawImage(acc,0,0);
-    ax.globalAlpha=1;ax.drawImage(srcC,0,0);ax.globalAlpha=S.drag;ax.drawImage(prev,vx,vy);
-  }
-  ax.globalAlpha=1;noise();paint(acc);
+  ax.clearRect(0,0,W,H);ax.drawImage(srcC,0,0);
+  noise();paint(srcC);
 }
 
 /* CCD grain: 128×128 bellek içi canvas, tek işlemde döşenir */
@@ -402,7 +422,7 @@ async function shoot(){
   if(freeze||!W)return;
   const btn=$('#shutter'),fl=$('#flash'),fs=S.mode==='live'&&S.flash;btn.disabled=true;
   if(fs)await new Promise(r=>setTimeout(r,400));
-  freeze=true;render(S.mode==='edit'?acc:base);
+  freeze=true;render(S.mode==='edit'?srcC:base);
   if(fs){nx.clearRect(0,0,W,H);nx.drawImage(disp,0,0);d.fillStyle='#fff';d.fillRect(0,0,W,H);d.globalAlpha=.85;d.drawImage(snap,0,0);d.globalAlpha=1}
   fl.className='flash';void fl.offsetWidth;fl.className='flash go'+(fs?' white':'');
   const date=S.date||Date.now(),st=S.stamp;
@@ -588,7 +608,7 @@ $('#all').onclick=()=>pick(selectedIds.size<mine().length);
 $('#res').value=S.res;$('#res').onchange=e=>{S.res=+e.target.value;sv();if(S.mode==='edit'&&srcBM)fit();else start()};
 /* Arka plandan dönünce kamera akışı kopmuşsa yeniden aç */
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S.mode==='live'&&(!stream||vid.paused||stream.getTracks().some(t=>t.readyState==='ended')))start()});
-bank();noise();sync();setMode('live');$('[data-t=stamp]').setAttribute('aria-pressed',String(S.stamp));setOrient(S.orient);loadAlbum();start();requestAnimationFrame(tick);
+bank();noise();sync();setMode('live');$('[data-t=stamp]').setAttribute('aria-pressed',String(S.stamp));$('[data-t=flash]').setAttribute('aria-pressed',String(S.flash));setOrient(S.orient);loadAlbum();start();requestAnimationFrame(tick);
 </script>
 <script>
 /* ==== Film modu (Shutter Drag eklentisi) ==== */
@@ -1127,8 +1147,8 @@ roll:I('<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="2.2"/><path 
 /* ==== FİLM EKRANI: durum, arayüz kurulumu, çizim döngüsü ==== */
 if(!CAMART.half1)CAMART.half1=CAMART.half;
 const FKEY='sd-film';
-const F={on:false,cam:'classic',lens:'l35',film:'amber',zf:50,orient:'portrait',ratio:'cam',ev:0,grain:1,leak:1,dust:1,grid:true,rebate:false,sound:true,haptic:true,flash:false,left:36,focus:[.5,.5],seed:Math.random()*100,gseed:0,src:'live',pend:null,busy:false,lt:0,lp:0,dirty:true,photo:null,pw:0,ph:0,pdate:0,mode:'',msgT:0};
-const SAVED=['cam','lens','film','zf','orient','ratio','ev','grain','leak','dust','grid','rebate','sound','haptic','left'];
+const F={on:false,cam:'classic',lens:'l35',film:'amber',zf:50,orient:'portrait',ratio:'cam',ev:0,grain:1,leak:1,dust:1,grid:true,rebate:false,sound:true,haptic:true,flash:false,left:36,focus:[.5,.5],seed:Math.random()*100,gseed:0,src:'live',pend:null,busy:false,lt:0,lp:0,dirty:true,photo:null,pw:0,ph:0,pdate:0,mode:'',msgT:0,roll:[],last:[]};
+const SAVED=['cam','lens','film','zf','orient','ratio','ev','grain','leak','dust','grid','rebate','sound','haptic','left','roll','last'];
 try{const z=JSON.parse(localStorage.getItem(FKEY)||'{}');SAVED.forEach(k=>{if(k in z&&typeof z[k]===typeof F[k])F[k]=z[k]});F.mode=z.mode||''}catch(e){}
 const fsave=()=>{try{const o={mode:F.on?'film':''};SAVED.forEach(k=>o[k]=F[k]);localStorage.setItem(FKEY,JSON.stringify(o))}catch(e){}};
 const fname=f=>/\d/.test(f.name)?f.name:f.name+' '+f.iso;
@@ -1336,9 +1356,9 @@ function renderThumbs(){
   });
 }
 function choose(k,id){
-  if(k==='cam'){F.cam=id;F.left=gc().fr;F.pend=null;showDual()}
+  if(k==='cam'){newRoll();F.cam=id;F.left=gc().fr;F.pend=null;showDual()}
   else if(k==='lens'){F.lens=id;const l=gl_();if(l.zr)F.zf=Math.min(l.zr[1],Math.max(l.zr[0],l.f))}
-  else{F.film=id;F.left=gc().fr}
+  else{newRoll();F.film=id;F.left=gc().fr}
   fsave();updPanels();layout();F.dirty=true;vib(8);
 }
 /* ---- ayarlar ---- */
@@ -1353,7 +1373,7 @@ function buildSet(){
 <div class="group">${sl('ev','Pozlama',-2,2,.1)}${sl('grain','Tane',0,2,.05)}${sl('leak','Işık sızıntısı',0,2,.05)}${sl('dust','Toz ve çizik',0,2,.05)}</div>
 <div class="group">${sw('grid','Izgara çizgileri')}${sw('rebate','Film kenarı (delikli şerit)')}${sw('sound','Deklanşör sesi')}${sw('haptic','Titreşim')}${sw('stamp','Tarih damgası')}
 <label class="cell">Çözünürlük<select id="fres"><option value="640">Hızlı 640</option><option value="960">Dengeli 960</option><option value="1280">Yüksek 1280</option><option value="1600">Maks. 1600</option></select></label></div>
-<div class="group"><button class="cell link" id="fnew">Yeni film tak (sayacı sıfırla)</button><button class="cell link" id="fimp2">Cihazdan fotoğraf aç</button><button class="cell link red" id="frst">Film ayarlarını sıfırla</button></div>`;
+<div class="group"><button class="cell link" id="fnew">Yeni film tak (sayacı sıfırla)</button><button class="cell link" id="fimp2">Cihazdan fotoğraf aç</button><button class="cell link" id="falb">Albümden fotoğrafa film uygula</button><button class="cell link" id="fcs">Kontak baskı (dikey ve yatay karışık)</button><button class="cell link red" id="frst">Film ayarlarını sıfırla</button></div>`;
   document.body.append(setd);
   setd.querySelector('#fsx').onclick=()=>setd.close();
   setd.addEventListener('click',e=>{if(e.target===setd)setd.close()});
@@ -1362,7 +1382,9 @@ function buildSet(){
   setd.querySelectorAll('[data-fs]').forEach(i=>i.oninput=()=>{F[i.dataset.fs]=+i.value;i.nextElementSibling.value=(+i.value).toFixed(i.dataset.fs==='ev'?1:2);if(i.dataset.fs==='ev')updPanels();F.dirty=true;fsave()});
   setd.querySelectorAll('[data-fw]').forEach(i=>i.onchange=()=>{const k=i.dataset.fw;if(k==='stamp'){S.stamp=i.checked;sv();const mb=document.querySelector('[data-t=stamp]');if(mb)mb.setAttribute('aria-pressed',String(S.stamp))}else F[k]=i.checked;updPanels();fsave()});
   setd.querySelector('#fres').onchange=e=>{S.res=+e.target.value;sv();const r=$('#res');if(r)r.value=S.res;F.dirty=true;if(F.src==='live')start()};
-  setd.querySelector('#fnew').onclick=()=>{F.left=gc().fr;F.pend=null;showDual();updPanels();fsave();toast('Yeni film takıldı')};
+  setd.querySelector('#fnew').onclick=()=>{newRoll();F.left=gc().fr;F.pend=null;showDual();updPanels();fsave();toast('Yeni film takıldı')};
+  setd.querySelector('#falb').onclick=()=>{setd.close();openAlb()};
+  setd.querySelector('#fcs').onclick=()=>{setd.close();openSheet()};
   setd.querySelector('#fimp2').onclick=()=>{setd.close();q('#ffile').click()};
   setd.querySelector('#frst').onclick=()=>{Object.assign(F,{ev:0,grain:1,leak:1,dust:1,grid:true,rebate:false,sound:true,haptic:true,flash:false,ratio:'cam'});ratioChanged();syncSet();fsave()};
 }
@@ -1388,7 +1410,7 @@ function renderCapture(el,sw,sh){
   F.dirty=true;return c;
 }
 function advance(){
-  F.left--;if(F.left<=0){F.left=gc().fr;toast('Rulo bitti — yeni film takıldı')}
+  F.left--;if(F.left<=0){F.left=gc().fr;F.rollEnd=true;toast('Rulo bitti — kontak baskı ayarlarda hazır')}
   q('#fctr').textContent=String(F.left).padStart(2,'0');
   const l=q('#flever');l.classList.add('go');setTimeout(()=>l.classList.remove('go'),210);snd('adv');fsave();
 }
@@ -1430,12 +1452,68 @@ async function shoot(){
     const date=live?Date.now():F.pdate,fin=frameOut(img,date,num),b=await toBlobP(fin.c,'image/jpeg',.93);
     if(b){
       const n='film-'+Date.now()+'.jpg',u=URL.createObjectURL(b),st=S.stamp&&!fin.baked,id=(await savePhoto(b,n,{date,st}))||'t-'+Date.now();
-      shots.unshift({id,b,u,n,date,st,o:await orientOf(u)});refreshThumb();
+      shots.unshift({id,b,u,n,date,st,o:await orientOf(u)});refreshThumb();F.roll.push(id);if(F.rollEnd){F.rollEnd=false;newRoll()}fsave();
       if(id[0]!=='p')toast('Albüm kalıcı değil; bu oturumda kalır');
       if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
     }
   }catch(e){console.warn(e);toast('Fotoğraf kaydedilemedi')}
   finally{F.busy=false;btn.disabled=false}
+}
+/* ---- rulo, kontak baskı, albümden film ---- */
+function newRoll(){if(F.roll.length){F.last=F.roll;F.roll=[]}}
+const byShot=id=>shots.find(s=>s.id===id);
+async function bmp(b){try{return await createImageBitmap(b,{imageOrientation:'from-image'})}catch(e){const i=new Image();i.src=URL.createObjectURL(b);await i.decode();return i}}
+/* Karışık yönlü kareleri düzgün satırlara dizer: satır yüksekliği sabit, genişlik oranla */
+async function buildSheet(list,wide){
+  const W=wide||1800,pad=Math.round(W*.03),gap=Math.round(W*.012),hole=Math.round(W*.028),rh=Math.round(W*.2),bandH=Math.round(hole*3.6);
+  const items=[];for(const s of list){const im=await bmp(s.b);items.push({im,a:im.width/im.height,n:items.length+1,s})}
+  const rows=[];let cur=[],cw=0;const inner=W-pad*2;
+  for(const it of items){const w=rh*it.a;if(cur.length&&cw+w+gap*cur.length>inner){rows.push(cur);cur=[];cw=0}cur.push(it);cw+=w}
+  if(cur.length)rows.push(cur);
+  const rowH=r=>{const sum=r.reduce((t,i)=>t+rh*i.a,0),k=Math.min(1.35,(inner-gap*(r.length-1))/sum);return {h:Math.round(rh*k),k}};
+  const heads=Math.round(W*.09),H=heads+rows.reduce((t,r)=>t+rowH(r).h+bandH+gap*2,0)+pad;
+  const c=mk(W,H),x=c.getContext('2d');
+  x.fillStyle='#14110e';x.fillRect(0,0,W,H);
+  x.fillStyle='#e8892b';x.font='700 '+Math.round(W*.026)+'px "Courier New",monospace';x.textBaseline='middle';x.textAlign='left';
+  x.fillText((gf().name+' '+gf().iso).toLocaleUpperCase('tr-TR'),pad,heads*.5);x.textAlign='right';x.fillText(items.length+' POZ · '+fmtD(Date.now()),W-pad,heads*.5);
+  let y=heads;
+  for(const r of rows){
+    const {h,k}=rowH(r),bh=h+bandH,sum=r.reduce((t,i)=>t+rh*k*i.a,0)+gap*(r.length-1);
+    x.fillStyle='#0a0807';x.fillRect(pad*.5,y,W-pad,bh);
+    let px=pad+(inner-sum)/2;
+    const hy1=y+hole*.45,hy2=y+bh-hole*.95,hs=hole*1.7;
+    x.fillStyle='rgba(240,232,214,.9)';
+    for(let hx=pad*.5+hs*.4;hx<W-pad*.5-hole;hx+=hs){x.beginPath();x.roundRect(hx,hy1,hole*.9,hole*.8,3);x.fill();x.beginPath();x.roundRect(hx,hy2,hole*.9,hole*.8,3);x.fill()}
+    const iy=y+bandH/2;
+    for(const it of r){const w=h*it.a;x.drawImage(it.im,px,iy,w,h);x.fillStyle='#e8892b';x.font='700 '+Math.round(hole*.8)+'px "Courier New",monospace';x.textAlign='left';x.fillText(it.n+'A',px+4,iy+h+hole*.42);px+=w+gap;}
+    y+=bh+gap*2;
+  }
+  items.forEach(i=>{if(i.im.close)i.im.close()});
+  return c;
+}
+let sheetD;
+async function openSheet(){
+  const ids=F.roll.length?F.roll:F.last,list=ids.map(byShot).filter(Boolean).reverse();
+  if(!list.length){toast('Önce bu filmle birkaç poz çek');return}
+  if(!sheetD){sheetD=document.createElement('dialog');sheetD.className='sheet fset';sheetD.id='fsheet';document.body.append(sheetD);sheetD.addEventListener('click',e=>{if(e.target===sheetD)sheetD.close()})}
+  sheetD.innerHTML='<button class="link end" id="fsc">Bitti</button><h2>Kontak baskı</h2><p class="fsn">Hazırlanıyor…</p>';sheetD.showModal();sheetD.querySelector('#fsc').onclick=()=>sheetD.close();
+  try{
+    const c=await buildSheet(list),b=await toBlobP(c,'image/jpeg',.9),u=URL.createObjectURL(b),f=new File([b],'kontak-baskı-'+Date.now()+'.jpg',{type:'image/jpeg'});
+    sheetD.innerHTML='<button class="link end" id="fsc">Bitti</button><h2>Kontak baskı</h2><img class="fsimg" alt="Kontak baskı" src="'+u+'"><div class="group"><button class="cell link" id="fsg">Paylaş veya kaydet</button><button class="cell link" id="fsa">Albüme ekle</button></div>';
+    sheetD.querySelector('#fsc').onclick=()=>sheetD.close();
+    sheetD.querySelector('#fsg').onclick=()=>give(f);
+    sheetD.querySelector('#fsa').onclick=async()=>{const id=(await savePhoto(b,f.name,{date:Date.now(),st:false}))||'t-'+Date.now();shots.unshift({id,b,u:URL.createObjectURL(b),n:f.name,date:Date.now(),st:false,o:c.height>c.width?'portrait':'landscape'});refreshThumb();toast('Albüme eklendi');sheetD.close()};
+  }catch(e){console.warn(e);sheetD.querySelector('.fsn').textContent='Kontak baskı oluşturulamadı'}
+}
+let albD;
+function openAlb(){
+  if(!albD){albD=document.createElement('dialog');albD.className='sheet fsheet';albD.id='falb2';document.body.append(albD);albD.addEventListener('click',e=>{if(e.target===albD)albD.close()})}
+  albD.innerHTML='<div class="fph"><b>ALBÜM</b><button class="link end" id="fax">Bitti</button></div><div class="fpg fag"></div>';
+  albD.querySelector('#fax').onclick=()=>albD.close();
+  const g=albD.querySelector('.fag');
+  if(!shots.length)g.innerHTML='<p class="fsn">Albüm boş</p>';
+  shots.slice(0,60).forEach(s=>{const b=document.createElement('button');b.className='fci';b.innerHTML='<div class="fa2"><img alt="" src="'+s.u+'"></div>';b.onclick=()=>{albD.close();impPhoto(s.b).then(()=>{F.pdate=s.date||Date.now();updStamp()})};g.append(b)});
+  albD.showModal();
 }
 /* ---- fotoğraf aç ---- */
 async function impPhoto(f){
